@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Post produce | Embu Marketplace</title>
+<meta name="theme-color" content="#0F3D1E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to the form</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="logo" href="/index.html" aria-label="Embu Marketplace, home">
+      <span class="logo__chip"><img src="/images/embu-logo.jpg" alt="" width="42" height="42"></span>
+      <span class="logo__word"><b>EMBU</b><span>Marketplace</span></span>
+    </a>
+    <button class="navToggle" id="navToggle" aria-expanded="false" aria-controls="nav" aria-label="Open menu"></button>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+  </div>
+</header>
+
+<main class="wrap--tight page" id="main">
+  <a class="back" href="/dashboard.html">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5 7 12l7 7"/></svg>
+    Back to my listings
+  </a>
+
+  <p class="eyebrow" id="eyebrow">New listing</p>
+  <h1 class="page__title" id="title">Post produce</h1>
+  <p class="page__sub" id="subtitle">
+    Say what you have, how much of it, and what a single unit costs. Buyers do the rest.
+  </p>
+
+  <div class="flash" id="flash" hidden></div>
+
+  <div class="panel">
+
+    <div class="field">
+      <label for="crop">Crop</label>
+      <input class="input" id="crop" type="text" placeholder="Irish Potato" list="crops" autocomplete="off">
+      <datalist id="crops">
+        <option>Irish Potato</option><option>Tomato</option><option>Yam</option>
+        <option>Maize</option><option>Rice</option><option>Cassava</option>
+        <option>Onion</option><option>Pepper</option><option>Soybean</option>
+        <option>Groundnut</option><option>Millet</option><option>Sorghum</option>
+        <option>Cabbage</option><option>Carrot</option><option>Beans</option>
+      </datalist>
+    </div>
+
+    <div class="field--pair">
+      <div class="field">
+        <label for="quantity">Quantity available</label>
+        <input class="input num" id="quantity" type="number" min="1" step="1" placeholder="40" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="unit">Sold by the</label>
+        <select class="select" id="unit">
+          <option value="bag">Bag</option>
+          <option value="basket">Basket</option>
+          <option value="crate">Crate</option>
+          <option value="tuber">Tuber</option>
+          <option value="kg">Kilogram</option>
+          <option value="paint">Paint (mudu)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="price">Price for one unit</label>
+      <div class="money">
+        <span class="money__sign" aria-hidden="true">₦</span>
+        <input class="input" id="price" type="number" min="1" step="100" placeholder="62000" inputmode="numeric">
+      </div>
+      <!-- Runs the multiplication for the farmer as they type, so a slipped
+           digit in the price is obvious before the listing goes up. -->
+      <p class="field__hint" id="total" role="status" aria-live="polite">The whole lot works out to ₦0.</p>
+    </div>
+
+    <div class="field">
+      <label for="location">Where the produce is</label>
+      <input class="input" id="location" type="text" placeholder="Jos, Plateau">
+      <p class="field__hint">Town and state. This is what buyers filter on.</p>
+    </div>
+
+    <div class="field">
+      <label for="description">Description</label>
+      <textarea class="textarea" id="description" placeholder="Variety, when it was harvested, how it is packed, whether you can deliver…"></textarea>
+      <p class="field__hint" id="chars">0 characters, 20 minimum.</p>
+    </div>
+
+    <div class="field">
+      <label for="image">Photo <span style="font-weight:500;text-transform:none;letter-spacing:0">(optional)</span></label>
+      <input class="input" id="image" type="file" accept=".jpg,.jpeg,.png,.webp">
+      <p class="field__hint">JPG, PNG or WEBP, up to 3&nbsp;MB. <strong>Listings with a photo get called more.</strong></p>
+      <img id="preview" alt="The photo you selected" hidden
+           style="margin-top:0.85rem;border-radius:6px;border:1px solid var(--line);max-height:220px;object-fit:cover;width:100%">
+    </div>
+
+    <div class="field" id="statusField" hidden>
+      <label for="status">Status</label>
+      <select class="select" id="status">
+        <option value="available">Available, still on the board</option>
+        <option value="sold">Sold, take it off the board</option>
+      </select>
+    </div>
+
+    <button class="btn btn--lime btn--block" id="submit">Post to the board</button>
+  </div>
+</main>
+
+<script src="/js/app.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/post.js"></script>
+</body>
+</html>

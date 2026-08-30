@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Embu Marketplace">
+  <!-- The logo mark reduced to what survives at 16px: the shopping bag, split
+       down the middle into the two brand greens, with its handle above. -->
+  <title>Embu Marketplace</title>
+
+  <!-- handle -->
+  <path d="M10.5 9V7.5a5.5 5.5 0 0 1 11 0V9"
+        fill="none" stroke="#0F3D1E" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- bag body, dark half then light half -->
+  <path d="M3 12a2 2 0 0 1 2-2h11v20H5a2 2 0 0 1-2-2z" fill="#0F3D1E"/>
+  <path d="M16 10h11a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H16z" fill="#63B926"/>
+
+  <!-- the cart bar that reads across both halves -->
+  <path d="M8 17h16" stroke="#FCFCF7" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="11.5" cy="24.5" r="2" fill="#FCFCF7"/>
+  <circle cx="20.5" cy="24.5" r="2" fill="#FCFCF7"/>
+</svg>

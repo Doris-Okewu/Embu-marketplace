@@ -1,0 +1,661 @@
+================================================================================
+EMBU MARKETPLACE
+A complete explanation of the project: what it is, what it is built from, how
+every part works, and why each decision was made.
+================================================================================
+
+Read this top to bottom and you will know the whole system. It assumes you can
+read JavaScript but nothing about this codebase.
+
+  README.md   how to run it and what it does, for someone using it
+  SCOPE.md    what is in the MVP and what is deliberately not
+  .explain    this file, the full technical account
+
+
+--------------------------------------------------------------------------------
+1. WHAT THE PROJECT IS
+--------------------------------------------------------------------------------
+
+Embu Marketplace is a web application where Nigerian farmers list produce they
+have harvested, and buyers find it and phone them directly.
+
+The problem it addresses is specific. A farmer with forty bags of Irish potato
+in Jos has no way to tell buyers the potatoes exist. They sell to whoever walks
+past the farm, or to one middleman who sets the price because he is the only
+buyer in the conversation. A restaurant in Abuja has the mirror problem: no way
+to see who has what, at what price, before spending a day travelling to find
+out.
+
+So the application does one thing. It puts the crop, the quantity, the price
+per unit, the location and the farmer's phone number on a public page, and gets
+out of the way. The two parties talk directly and settle everything themselves.
+
+What it deliberately is NOT:
+
+  - It is not a payment system. No money moves through it.
+  - It is not an escrow or an intermediary. It takes no commission.
+  - It is not a chat app. The contact method is the phone the farmer already
+    has, through a normal call or WhatsApp.
+  - It is not a logistics platform. Transport is between the two parties.
+
+Those exclusions are the design. Every one of them is a real feature that a
+larger product would have, and every one of them would need trust, regulation
+or money-handling that the core idea does not. The core idea is that a phone
+number on a public page is enough. SCOPE.md lists the exclusions formally and
+they have been held to.
+
+
+--------------------------------------------------------------------------------
+2. THE TWO USERS
+--------------------------------------------------------------------------------
+
+FARMER
+  Has harvested a crop and needs buyers to know it exists. Signs up, posts a
+  listing, edits the price when the market moves, marks the lot sold when it
+  goes, deletes it if it was a mistake. Sees a dashboard of their own listings
+  with counts and the total value of what is on the board.
+
+BUYER
+  A market trader, restaurant, food processor or household buying in bulk.
+  Needs no account at all. Browses the board, searches, filters, opens a
+  listing, and calls or messages the farmer.
+
+The asymmetry is intentional. Requiring buyers to sign up before they can see
+prices would defeat the purpose: the whole value is that the board is public
+and a buyer can check it in ten seconds. An account is only needed to POST,
+never to LOOK.
+
+
+--------------------------------------------------------------------------------
+3. THE STACK, AND WHY EACH PIECE
+--------------------------------------------------------------------------------
+
+  LAYER      CHOICE                        WHY
+  --------------------------------------------------------------------------
+  Frontend   HTML, CSS, vanilla JS         No build step. Clone, npm install,
+                                           npm start. Nothing to compile, no
+                                           bundler config to go stale.
+  Backend    Node.js + Express 5           Minimal, familiar, well documented.
+  Database   SQLite                        One file. No database server to
+                                           install or keep running.
+  Passwords  bcryptjs                      Pure JavaScript, so it installs
+                                           everywhere. No native build.
+  Sessions   express-session               Cookie sessions, no token plumbing.
+  Uploads    multer                        Multipart parsing, writes to disk.
+
+Four runtime dependencies. That is the entire list. There is no React, no
+Tailwind, no ORM, no bundler, no test framework pulled in for its own sake.
+
+The reason is that this project is meant to be read and run by someone who did
+not write it. Every dependency is a thing that has to install correctly on a
+machine nobody has seen, and a thing whose documentation someone has to go and
+find. Four is a number a reader can hold in their head.
+
+Fonts are the one external request: Fraunces, Inter and IBM Plex Mono from
+Google Fonts. Everything else, including every icon, is served from this
+project.
+
+
+--------------------------------------------------------------------------------
+4. THE FILE TREE
+--------------------------------------------------------------------------------
+
+  server.js               Express app: security headers, sessions, logging,
+                          static files, route mounting, 404, error handler,
+                          graceful shutdown.
+
+  db/
+    schema.sql            The two tables and their indexes. Idempotent.
+    database.js           Picks a SQLite driver, opens the file, runs schema.
+    seed.js               Six sample users and twelve listings with photos.
+    marketplace.db        Created on first run. Gitignored.
+
+  lib/
+    validate.js           Every input rule in the system, in one file.
+
+  middleware/
+    auth.js               requireLogin and requireFarmer guards.
+    rateLimit.js          Fixed-window in-memory rate limiter.
+
+  routes/
+    auth.js               signup, login, logout, me.
+    listings.js           Listing CRUD, search, filters, image upload.
+
+  public/
+    index.html            The board: hero, filters, grid, how it works.
+    listing.html          One listing in full.
+    post.html             Create and edit form (the same form, two modes).
+    dashboard.html        A farmer's own listings.
+    login.html            Log in.
+    signup.html           Register.
+    404.html              Not found.
+    favicon.svg           The logo mark reduced to what survives at 16px.
+    css/styles.css        The entire design system, one file.
+    js/
+      app.js              Shared plumbing: api(), money(), timeAgo(), escaping,
+                          icons, the session, the nav.
+      ui.js               The interaction layer: toasts, confirm dialog,
+                          progress bar, lightbox, reveals, shortcuts.
+      browse.js           The board: filters, grid, chips, ticker.
+      listing.js          The detail page.
+      post.js             Create and edit.
+      dashboard.js        Stats, rows, delete.
+      auth.js             Login and signup forms.
+      notfound.js         Three lines: the 404 page only needs the nav.
+    images/               The logo, the flyer, and twelve crop photographs.
+    uploads/              Photos farmers upload. Gitignored.
+
+
+--------------------------------------------------------------------------------
+5. THE DATA MODEL
+--------------------------------------------------------------------------------
+
+Two tables. The MVP does not need a third, and SCOPE.md says to resist adding
+one.
+
+  users
+    id             INTEGER PRIMARY KEY
+    name           TEXT NOT NULL
+    email          TEXT NOT NULL UNIQUE     lowercased before it is stored
+    phone          TEXT NOT NULL            the whole point of the product
+    password_hash  TEXT NOT NULL            bcrypt, cost 10
+    role           TEXT CHECK IN (farmer, buyer)
+    location       TEXT NOT NULL
+    created_at     TEXT DEFAULT datetime('now')
+
+  listings
+    id             INTEGER PRIMARY KEY
+    farmer_id      INTEGER REFERENCES users(id) ON DELETE CASCADE
+    crop           TEXT NOT NULL
+    description    TEXT NOT NULL            at least 20 characters
+    quantity       REAL NOT NULL            how many units
+    unit           TEXT NOT NULL            bag, basket, crate, tuber, kg, paint
+    price          INTEGER NOT NULL         naira per single unit
+    location       TEXT NOT NULL            town and state
+    image          TEXT                     see the note below
+    status         TEXT CHECK IN (available, sold)
+    created_at     TEXT DEFAULT datetime('now')
+
+Indexes: farmer_id, crop, status, created_at DESC, and email. The board query
+filters on status and orders by created_at, so those two carry the most weight.
+
+Three decisions worth explaining:
+
+  PRICE IS AN INTEGER OF NAIRA, NOT A FLOAT. Money in a float is money that
+  eventually shows 61999.99999. There are no kobo in a bag of potatoes, so the
+  smallest unit is one naira and it is stored as a whole number.
+
+  QUANTITY IS A REAL. Forty bags is a whole number, but 12.5 kg is not, and the
+  unit column decides which is meaningful.
+
+  THE IMAGE COLUMN HOLDS TWO KINDS OF PATH. Either a bare filename, which means
+  a photo a farmer uploaded and which lives in public/uploads, or a path
+  starting with "/", which means one of the sample photos that ship with the
+  project under public/images/produce. One helper, imageUrl() in app.js, decides
+  which is which, and every place that renders a photo calls it. The
+  alternative was committing the sample photos into the uploads folder, which
+  would have meant un-ignoring a directory whose entire purpose is to be
+  ignored.
+
+
+--------------------------------------------------------------------------------
+6. THE API
+--------------------------------------------------------------------------------
+
+Every response is JSON. Every error is {"error": "a sentence a person can act
+on"}. No endpoint returns a stack trace or a database message.
+
+  AUTH
+  POST   /api/auth/signup     create an account, log in, return the user
+  POST   /api/auth/login      log in, return the user
+  POST   /api/auth/logout     destroy the session, clear the cookie
+  GET    /api/auth/me         the current user or null
+
+  LISTINGS
+  GET    /api/listings                    public. ?search= &crop= &location=
+  GET    /api/listings/filters            distinct crops and locations
+  GET    /api/listings/mine               farmer only, own listings, sold ones too
+  GET    /api/listings/:id                public, one listing
+  POST   /api/listings                    farmer only, optional photo
+  PUT    /api/listings/:id                owner only
+  DELETE /api/listings/:id                owner only
+
+  OPERATIONS
+  GET    /api/health                      ok, driver, uptime
+
+Status codes carry meaning:
+
+  200  fine
+  201  created
+  400  the request was malformed or failed validation
+  401  not logged in
+  403  logged in, but not allowed to do this
+  404  no such listing, or no such endpoint
+  413  the upload or the body was too large
+  429  rate limited
+  500  a genuine server fault, logged in full, described vaguely to the client
+
+ROUTE ORDER MATTERS. /api/listings/filters and /api/listings/mine are declared
+BEFORE /api/listings/:id. Express matches in order, so with the wildcard first
+a request for /filters would arrive at the :id handler with the id "filters".
+
+
+--------------------------------------------------------------------------------
+7. AUTHENTICATION AND AUTHORISATION
+--------------------------------------------------------------------------------
+
+HOW A SESSION WORKS
+  1. The user posts an email and password to /api/auth/login.
+  2. bcrypt.compareSync checks the password against the stored hash.
+  3. The session id is REGENERATED, then the user object is written into it.
+  4. express-session sets a signed cookie named embu.sid.
+  5. Every later request carries the cookie, and req.session.user is populated.
+
+The cookie is configured as:
+
+  httpOnly: true      JavaScript cannot read it, so an XSS cannot steal it
+  sameSite: 'lax'     not sent on cross-site POSTs, which is what blocks CSRF
+  secure: in prod     HTTPS only once NODE_ENV is production
+  rolling: true       a week of inactivity, not a week from first login
+  name: 'embu.sid'    not the default connect.sid, which names the stack
+
+WHY THE SESSION IS REGENERATED ON LOGIN
+  If an attacker can get a victim's browser to hold a session id the attacker
+  knows, and the application reuses that id after login, the attacker's id is
+  now an authenticated session. Regenerating means the id the browser had
+  before logging in is worthless the moment the login succeeds.
+
+WHY ONE MESSAGE FOR TWO FAILURES
+  "That email and password do not match" is returned both when the email does
+  not exist and when the password is wrong. Distinguishing them would let
+  anyone test whether a given address has an account here.
+
+TWO GUARDS, TWO QUESTIONS
+  middleware/auth.js has requireLogin and requireFarmer. But being a farmer is
+  not the same as being THIS listing's farmer, so every write route asks a
+  second question after the guard:
+
+      if (existing.farmer_id !== req.session.user.id) return 403
+
+  An early version only checked the role, which meant any farmer could edit any
+  other farmer's listing. Authentication asks who you are. Authorisation asks
+  whether you may touch this particular row. They are separate and both are
+  asked, on PUT and on DELETE.
+
+PASSWORDS
+  bcrypt with a cost of 10. password_hash never leaves the server: every
+  response that carries a user is built by publicUser(), which names the six
+  fields that may be sent. That is an allow-list, so a column added to the
+  table later is not exposed by accident.
+
+
+--------------------------------------------------------------------------------
+8. VALIDATION
+--------------------------------------------------------------------------------
+
+Every rule lives in lib/validate.js. The routes do not build error text
+themselves, so the same bad input always produces the same sentence no matter
+which endpoint it arrives at.
+
+Each function returns either null (fine) or a sentence. The payload functions
+return {error} or {value}, where value holds the CLEANED fields ready to write.
+Cleaning in the same place as checking prevents the classic bug of validating
+the untrimmed string and storing the trimmed one.
+
+WHAT IS CHECKED, AND WHY
+
+  clean()        Anything that is not a string becomes ''. A JSON body can
+                 carry an array or a number where a string is expected, and
+                 every check below assumes it is looking at a string.
+
+  Email          Deliberately loose: one @, a dot after it. Strict RFC patterns
+                 reject real addresses, and the only true test is an email
+                 nobody here is sending.
+
+  Phone          Strict, because the phone number IS the product. It is what
+                 the Call button dials and what the WhatsApp link is built
+                 from. Accepts 08031234567, 2348031234567 and +2348031234567,
+                 ignoring spaces, dashes and brackets. A wrong number here is a
+                 listing nobody can act on.
+
+  Numbers        Number('abc') is NaN, and NaN fails every comparison silently,
+                 so `NaN > 0` being false was the only thing between a NaN and
+                 the table. checkNumber requires a FINITE number and applies a
+                 floor and a ceiling. The ceiling is why a price typed with six
+                 extra zeros is refused rather than published.
+
+  Unit           An allow-list: bag, basket, crate, tuber, kg, paint. The form
+                 is a fixed dropdown, but the API is a separate door into the
+                 same table and cannot assume our own form is the only caller.
+
+  Lengths        Every text field has a maximum. Without one, a text column is
+                 a way to fill the disk.
+
+  Status         Only the edit route accepts a status at all, so a listing can
+                 never be created already sold.
+
+VALIDATION HAPPENS TWICE, ON PURPOSE
+  The forms check the same rules in the browser so the answer appears under the
+  field as the user leaves it, instead of after a round trip. The server checks
+  again because anything can post to the API without ever loading the page. The
+  browser copy is a convenience; the server copy is the rule.
+
+
+--------------------------------------------------------------------------------
+9. SEARCH, FILTERS AND SQL
+--------------------------------------------------------------------------------
+
+Everything is a parameterised prepared statement. No user value is ever
+concatenated into SQL, which is what makes injection impossible here rather
+than merely unlikely.
+
+There is a second, subtler problem that parameterisation does NOT solve. LIKE
+treats % and _ as wildcards, and a parameter placeholder does not change that.
+Before this was handled, searching for "%" returned the entire table and
+searching for "_" matched any single character.
+
+The fix is in two halves. likeTerm() backslash-escapes %, _ and \ in whatever
+the user typed, and the SQL says ESCAPE '\'. Now a search for "%" finds only
+rows literally containing a percent sign, which in the sample data is the
+soybean listing that mentions "moisture tested below 12%".
+
+The board query filters status = 'available' first, so a sold lot disappears
+from the public board while remaining on its owner's dashboard.
+
+
+--------------------------------------------------------------------------------
+10. FILE UPLOADS
+--------------------------------------------------------------------------------
+
+multer writes the file to public/uploads before the route handler runs. That
+ordering causes most of the care in routes/listings.js.
+
+  THE FILENAME IS NEVER THE UPLOADER'S. It is a timestamp plus six random bytes
+  from crypto, with an extension taken from the allow-list rather than from the
+  name the browser sent. Nothing the uploader controls reaches the filesystem.
+  crypto rather than Math.random because two uploads in the same millisecond
+  should not be able to collide.
+
+  LIMITS: 3 MB, one file, and a cap on the number of form fields.
+
+  ORPHANS ARE CLEANED UP. Because multer has already written the file by the
+  time validation runs, every path that rejects the request afterwards calls
+  discardUpload(). Without it, a farmer who attaches a photo and writes a short
+  description leaves the photo on disk forever, attached to a listing that was
+  never created. Every early return in POST and PUT does this.
+
+  REPLACED PHOTOS ARE DELETED at the moment the column stops pointing at them.
+
+  DELETING A LISTING DELETES ITS PHOTO, but only if it is genuinely an upload.
+  deleteUploadedImage() refuses anything starting with "/" (a sample photo that
+  ships with the project) and anything whose basename differs from itself
+  (which is what a path traversal attempt looks like). An earlier version
+  joined the uploads directory onto whatever was in the column, which for a
+  sample listing produced a path that pointed nowhere.
+
+
+--------------------------------------------------------------------------------
+11. SECURITY
+--------------------------------------------------------------------------------
+
+  HEADERS. Set by hand in server.js rather than by adding helmet, so that what
+  each one does is visible in the file that sets it.
+
+    X-Content-Type-Options: nosniff       no guessing that a .txt is a script
+    X-Frame-Options: DENY                 no framing, which clickjacking needs
+    Referrer-Policy                       send the origin, never the full path
+    Permissions-Policy                    camera, mic, geolocation, payment off
+    Content-Security-Policy               below
+
+  THE CSP is script-src 'self' with NO unsafe-inline. That means an injected
+  <script> tag would not execute even if one reached the HTML. Making that true
+  required moving one inline script out of 404.html into js/notfound.js.
+  style-src does allow unsafe-inline, because the pages use inline style
+  attributes; that is a smaller surface than executable script.
+
+  x-powered-by is disabled, so responses do not advertise the framework.
+
+  RATE LIMITING on login and signup. Guessing a password is the one request
+  worth real effort from an attacker, and bcrypt makes every guess cost the
+  server CPU. Both limits are spent only on WELL-FORMED attempts: a mistyped
+  phone number is a person filling in a form, and locking them out of signing
+  up because they got their own number wrong four times would be the limiter
+  doing more damage than the thing it guards. The counters are in memory, which
+  means they reset on restart and are not shared between processes; a
+  multi-process deployment would move them to Redis without changing the
+  middleware's shape.
+
+  TRUST PROXY IS OFF BY DEFAULT. req.ip is what the rate limiter keys on. With
+  trust proxy on, anyone can set X-Forwarded-For themselves and req.ip believes
+  it, which hands them a way around the limit. It is enabled only when the
+  TRUST_PROXY environment variable is set, which is to say only when something
+  really is in front of the app.
+
+  XSS. Every value that reaches innerHTML goes through escapeHtml() in app.js.
+  The listing description, the crop name, the farmer's name and the location
+  are all user-supplied and all escaped at the point of rendering.
+
+  THE SESSION SECRET. A default is fine on a laptop and dangerous anywhere
+  else, because anyone who knows it can forge a cookie. The server warns when
+  the default is in use and REFUSES TO START under NODE_ENV=production.
+
+  ERROR RESPONSES. A 500 is logged in full on the server and described to the
+  client as "Something went wrong on our side." Stack traces stay in the log.
+
+
+--------------------------------------------------------------------------------
+12. THE FRONTEND
+--------------------------------------------------------------------------------
+
+Seven HTML pages, one stylesheet, and one script per page on top of two shared
+ones. No framework, no build step, no bundle.
+
+HOW A PAGE IS ASSEMBLED
+  Each page loads app.js, then ui.js, then its own script. app.js is the
+  plumbing. ui.js is the interaction layer. The page script does the one job
+  that page exists for. Nothing is a module and nothing is imported; the files
+  are ordinary scripts sharing one global scope, which for six small files is
+  simpler than the alternative and needs no tooling.
+
+app.js
+  api()          wraps fetch: JSON in, JSON out, throws a readable Error. It
+                 skips the JSON content-type header when the body is FormData,
+                 because the browser has to set the multipart boundary itself.
+                 It turns a TypeError from fetch into "Could not reach the
+                 server", since that is what a dropped connection looks like.
+  money()        Intl currency formatting, with the naira sign substituted.
+  moneyShort()   2.4m rather than 2,415,000, so a stat tile stays one line.
+  timeAgo()      "posted 3 days ago" reads as fresher information than a date,
+                 and freshness is what a buyer judges produce on.
+  imageUrl()     resolves the two kinds of image path described in section 5.
+  escapeHtml()   the XSS boundary.
+  icons          inline SVG. Not an icon font and not emoji: it inherits
+                 currentColor, adds no request, and stays crisp. Every icon is
+                 decorative and aria-hidden, because the label beside it
+                 carries the meaning.
+  loadSession()  calls /api/auth/me and renders the nav for that user.
+
+ui.js
+  toast()          transient confirmations, bottom corner, dismiss themselves.
+  confirmDialog()  a real modal, returning a Promise<boolean>.
+  progress bar     driven by api(), so any request shows it.
+  setFieldError()  an error attached to the field that caused it.
+  copyText()       clipboard with a fallback for pages not on HTTPS.
+  openLightbox()   one photo, full size.
+  reveals          IntersectionObserver on [data-reveal].
+  header state     a shadow once the page has scrolled.
+  back to top      appears past 900px.
+  password toggle  built for every password input on the page.
+  "/" shortcut     focuses search; Escape clears it.
+  handover()       see below.
+
+THE HANDOVER
+  Posting a listing, signing up and logging in all end by navigating somewhere
+  else, so a toast shown before the redirect would never be read. handover()
+  writes the message to sessionStorage and whichever page loads next shows it
+  and clears it. sessionStorage is the right size of memory: scoped to the tab,
+  gone when the tab closes, read exactly once. Every access is inside a
+  try/catch, because private-browsing modes can make it throw.
+
+THE FLASH VERSUS THE TOAST
+  Two different jobs. showFlash() puts a message at the top of a form and
+  LEAVES it there, because it is reporting something that has to be fixed
+  before the user can continue. toast() reports something that already
+  happened and needs nothing back, so it leaves on its own.
+
+
+--------------------------------------------------------------------------------
+13. THE DESIGN
+--------------------------------------------------------------------------------
+
+The idea is a market price board. Produce is sold off a board in a real market:
+the crop chalked up, the price large beside it, the trader standing behind it.
+
+  SURFACES are deep field green, taken from the Embu Marketplace logo.
+  PAPER is warm and slightly off-white, the way newsprint is.
+  PRICES are set in IBM Plex Mono with tabular figures, so a column of them
+    lines up down the page and can be compared at a glance.
+  THE TICKER under the hero behaves like the price strip painted along a
+    market wall.
+  THE HERO PHOTOS are stacked slightly off-axis, so they read as photographs
+    laid on a table rather than as a rendered composition.
+
+THE TYPE
+  Headings are Fraunces, a serif with an optical-size axis. It gives the board
+  the feel of a printed almanac rather than of an interface, which suits a
+  page whose job is to publish prices. Body text is Inter, drawn for screens
+  and still legible at the small sizes a listing description reaches on a
+  phone. Prices are IBM Plex Mono.
+
+  font-optical-sizing is set to auto on the root, so a 4.2rem hero heading
+  gets the high-contrast display cut of Fraunces while a 0.98rem card heading
+  gets the sturdier text cut. That axis is the reason for choosing the face.
+
+  Fraunces sets about 3% wider than the grotesque it replaced, which was
+  enough to push the hero headline onto a third line and strand two words
+  alone. Every heading had its letter-spacing loosened at the same time: the
+  tight negative tracking that suited a grotesque closes a serif's counters up
+  and makes it muddy at size.
+
+COLOUR AND CONTRAST
+  Harvest gold appears ONLY on the dark green surfaces, where it has the
+  contrast to carry a figure. It is never set on paper. Lime buttons carry
+  forest-green text rather than white, because white on that lime reaches only
+  2.5:1 while the dark green reaches 4.9:1.
+
+ACCESSIBILITY
+  A skip link on every page. One focus ring for the whole site, on
+  :focus-visible only, so a mouse user never sees an outline they did not ask
+  for. The mobile nav closes on Escape and returns focus to its button. The
+  confirm dialog traps Tab, starts focus on the action, and restores focus on
+  close. Icons are aria-hidden with the meaning in the adjacent label. Errors
+  are announced with role="alert", confirmations with role="status" so they do
+  not interrupt.
+
+MOTION
+  Every animation is decorative and every one has a resting state that is what
+  the CSS renders by default. If the JavaScript never runs, nothing is left
+  invisible. One media query at the bottom of the stylesheet turns off every
+  animation and transition on the site under prefers-reduced-motion.
+
+RESPONSIVE
+  The board is a grid that reflows. Above 980px the contact panel on a listing
+  is sticky, so the phone number does not scroll away while the description is
+  read. Below that, the call button is pinned to the bottom of the viewport
+  instead, because on a phone the panel is a long way down the page. The toasts
+  and the back-to-top button both step up when that call bar is present.
+
+
+--------------------------------------------------------------------------------
+14. THE DATABASE DRIVER, AND A PROBLEM WORTH RECORDING
+--------------------------------------------------------------------------------
+
+better-sqlite3 is a compiled C addon. npm install only works when a prebuilt
+binary exists for the exact Node version in use. On Node 25 there was none, so
+npm fell back to building from source and stopped on a missing Windows SDK. The
+whole install rolled back, including Express, and nothing ran.
+
+"First install Visual Studio" is not an acceptable answer for a project whose
+promise is that one command is enough. So better-sqlite3 was moved to
+optionalDependencies, and db/database.js tries it first and falls back to
+node:sqlite, which is built into Node 22.5 and newer and compiles nothing.
+
+Both expose .prepare() and .exec() with the same shape, which is all this
+project uses, so no route or query needed changing. The server prints which
+driver answered on boot, and /api/health reports it too.
+
+node:sqlite prints an ExperimentalWarning on startup. That is Node describing
+its own API surface, not a problem with this application.
+
+
+--------------------------------------------------------------------------------
+15. RUNNING IT
+--------------------------------------------------------------------------------
+
+  npm install       four dependencies, one optional
+  npm run seed      six users, twelve listings, each with a photograph
+  npm start         http://localhost:3000
+
+  npm run dev       the same, with node --watch restarting on change
+
+Every seeded account uses the password  password123
+
+  amina@example.com      farmer   Jos, Plateau
+  emeka@example.com      farmer   Makurdi, Benue
+  salamatu@example.com   farmer   Kano, Kano
+  tunde@example.com      farmer   Ilorin, Kwara
+  grace@example.com      farmer   Barkin Ladi, Plateau
+  chidi@example.com      buyer    Abakaliki, Ebonyi
+
+To reset: stop the server, delete db/marketplace.db, run npm run seed again.
+Seeding clears both tables first, so it can also be run in place.
+
+ENVIRONMENT VARIABLES
+
+  PORT             default 3000
+  SESSION_SECRET   required under NODE_ENV=production, warns otherwise
+  NODE_ENV         production turns on secure cookies and caching
+  TRUST_PROXY      set only when a reverse proxy is genuinely in front
+
+If npm install warns that better-sqlite3 failed to build, nothing is broken.
+It is optional and the built-in driver takes over. See section 14.
+
+
+--------------------------------------------------------------------------------
+16. WHAT WOULD COME NEXT
+--------------------------------------------------------------------------------
+
+Left out on purpose, in roughly the order they would add the most value:
+
+  1. Bulk enquiry. Let a buyer send a quantity request instead of only calling.
+  2. Verified farmer badge, confirmed by a co-op or extension officer.
+  3. Price history. What a bag of tomato has sold for over past weeks.
+  4. SMS listing, so farmers without smartphones can post by text message.
+  5. Logistics matching, connecting a listing to trucks already going that way.
+  6. Ratings after a completed sale.
+  7. Password reset and email verification.
+
+Two things a real deployment would need that a laptop does not:
+
+  A SESSION STORE. express-session's default MemoryStore keeps sessions in the
+  process, so they are lost on restart and not shared between workers. It also
+  grows without bound. A deployment would point it at Redis or a SQLite store.
+
+  A DURABLE RATE LIMITER. Same reasoning, same fix.
+
+Both are noted here rather than built, because both are deployment concerns and
+neither changes how the application is understood.
+
+
+--------------------------------------------------------------------------------
+17. THE SHORT VERSION
+--------------------------------------------------------------------------------
+
+A farmer signs up, posts what they harvested, and the listing appears on a
+public board with their phone number on it. A buyer finds it without an
+account, calls the farmer, and the two of them settle everything themselves.
+
+Two tables. Four dependencies. No build step. Nothing sits between the farmer
+and the buyer, which is the entire point.
+
+================================================================================

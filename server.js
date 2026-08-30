@@ -1,0 +1,205 @@
+// Embu Marketplace server entry point.
+// Serves the static frontend from /public and the JSON API from /api.
+
+const express = require('express');
+const session = require('express-session');
+const path = require('path');
+
+const db = require('./db/database');
+const authRoutes = require('./routes/auth');
+const listingRoutes = require('./routes/listings');
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+const PRODUCTION = process.env.NODE_ENV === 'production';
+
+// Only trust X-Forwarded-For when something is actually in front of us. Left on
+// by default, anyone could set that header themselves and req.ip would believe
+// it, which would hand them a way around the rate limiter.
+if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
+
+// Express advertises itself in a response header by default. Nothing needs to
+// know which framework this is.
+app.disable('x-powered-by');
+
+// ---------------------------------------------------------------- security
+
+// Four headers, set by hand rather than by pulling in helmet, so that what
+// each one does is visible in the file that sets it.
+app.use((req, res, next) => {
+  // Do not let a browser guess that a .txt is really a script.
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // Refuse to be embedded in a frame, which is what clickjacking needs.
+  res.setHeader('X-Frame-Options', 'DENY');
+  // Send the origin to other sites, never the full path someone was reading.
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // Turn off APIs the site never asks for, so an injected script cannot either.
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  next();
+});
+
+// The pages use inline style attributes and Google Fonts, so style-src has to
+// allow both. Scripts are files only: 'self' with no unsafe-inline means an
+// injected <script> tag will not run even if one ever got into the HTML.
+app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "form-action 'self'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+  ].join('; '));
+  next();
+});
+
+// ---------------------------------------------------------------- parsing
+
+// An explicit ceiling. The forms send a few hundred bytes; photos arrive as
+// multipart and are capped separately by multer.
+app.use(express.json({ limit: '64kb' }));
+app.use(express.urlencoded({ extended: true, limit: '64kb' }));
+
+// ---------------------------------------------------------------- sessions
+
+// A default secret is fine on a laptop and dangerous anywhere else, because
+// anyone who knows it can forge a session cookie. Refuse to start in
+// production rather than run with a secret that is printed in the source.
+const SESSION_SECRET = process.env.SESSION_SECRET || 'change-this-before-you-deploy';
+if (PRODUCTION && SESSION_SECRET === 'change-this-before-you-deploy') {
+  console.error('Set SESSION_SECRET before running with NODE_ENV=production.');
+  process.exit(1);
+}
+if (!process.env.SESSION_SECRET) {
+  console.warn('SESSION_SECRET is not set. Using the development default.');
+}
+
+app.use(session({
+  name: 'embu.sid',           // not the default connect.sid, which names the stack
+  secret: SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,   // no cookie until there is something to remember
+  rolling: true,              // a week of inactivity, not a week from first login
+  cookie: {
+    maxAge: 1000 * 60 * 60 * 24 * 7, // one week
+    httpOnly: true,           // JavaScript cannot read it, so XSS cannot steal it
+    sameSite: 'lax',          // not sent on cross-site POSTs, which blocks CSRF
+    secure: PRODUCTION,       // HTTPS only once deployed
+  },
+}));
+
+// ---------------------------------------------------------------- logging
+
+// One line per API call: method, path, status, and how long it took. Static
+// files are skipped, otherwise every page load buries the API calls under a
+// dozen lines about CSS and photographs.
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/')) return next();
+
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms.toFixed(1)}ms`);
+  });
+  next();
+});
+
+// ---------------------------------------------------------------- routes
+
+// Static frontend. The HTML is revalidated every time so a deploy is picked up
+// straight away; the fingerprinted-by-nature files (photos, uploads) can sit in
+// the browser cache for a day.
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: true,
+  maxAge: PRODUCTION ? '1d' : 0,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
+
+// A cheap endpoint for a uptime check or a deploy script to poll.
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, driver: db.driver, uptime: Math.round(process.uptime()) });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/listings', listingRoutes);
+
+// Anything else that is not an API call gets the 404 page.
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: 'No such endpoint.' });
+  }
+  res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
+});
+
+// ---------------------------------------------------------------- errors
+
+// One place to catch thrown errors, including multer upload rejections.
+//
+// The status matters. An earlier version answered 400 to everything, which told
+// the browser that a crashed query was the user's fault and put the raw error
+// text on their screen. Now a request that really is malformed says 400, and a
+// genuine fault says 500 and keeps the detail in the server log.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  let status = err.status || err.statusCode || 500;
+  let message = err.message || 'Something went wrong on our side.';
+
+  // multer reports its own limits through err.code.
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    status = 413;
+    message = 'That image is larger than 3 MB. Choose a smaller one.';
+  } else if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
+    status = 400;
+    message = 'Attach a single photo.';
+  } else if (err.type === 'entity.too.large') {
+    status = 413;
+    message = 'That request was too large.';
+  } else if (err.type === 'entity.parse.failed') {
+    status = 400;
+    message = 'That request was not valid JSON.';
+  } else if (err.message === 'Upload a JPG, PNG or WEBP image.') {
+    status = 400;
+  }
+
+  if (status >= 500) {
+    console.error(err);
+    // The stack trace is for the log, not for the browser.
+    message = 'Something went wrong on our side.';
+  }
+
+  res.status(status).json({ error: message });
+});
+
+// ---------------------------------------------------------------- lifecycle
+
+const server = app.listen(PORT, () => {
+  console.log(`Embu Marketplace running at http://localhost:${PORT}`);
+  console.log(`SQLite driver: ${db.driver}`);
+});
+
+// Stop accepting connections, let the ones in flight finish, then close the
+// database. Without this a restart can cut a write off halfway.
+function shutdown(signal) {
+  console.log(`\n${signal} received, shutting down.`);
+  server.close(() => {
+    try { db.close?.(); } catch { /* already closed */ }
+    process.exit(0);
+  });
+  // If something is holding a socket open, do not wait forever.
+  setTimeout(() => process.exit(1), 8000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+// A promise nobody caught should be loud in the log rather than silent.
+process.on('unhandledRejection', (reason) => console.error('Unhandled rejection:', reason));
+
+module.exports = app;

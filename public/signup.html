@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create an account | Embu Marketplace</title>
+<meta name="theme-color" content="#0F3D1E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to the form</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="logo" href="/index.html" aria-label="Embu Marketplace, home">
+      <span class="logo__chip"><img src="/images/embu-logo.jpg" alt="" width="42" height="42"></span>
+      <span class="logo__word"><b>EMBU</b><span>Marketplace</span></span>
+    </a>
+    <button class="navToggle" id="navToggle" aria-expanded="false" aria-controls="nav" aria-label="Open menu"></button>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <div class="auth">
+
+    <div class="auth__aside">
+      <span class="logo__chip logo__chip--lg auth__logo"><img src="/images/embu-logo.jpg" alt="Embu Marketplace" width="64" height="64"></span>
+      <p class="auth__pitch">Shop local.<br>Support local.<br>Grow together.</p>
+      <p style="color:var(--on-dark-soft);margin:0;position:relative;z-index:1">
+        Free to join. No commission on anything you sell.
+      </p>
+      <ul class="auth__list">
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5.5 5.5L20 7"/></svg>
+          Post a lot in about a minute, from a phone
+        </li>
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5.5 5.5L20 7"/></svg>
+          Buyers call and WhatsApp you directly
+        </li>
+        <li>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5.5 5.5L20 7"/></svg>
+          You set the price, nobody else sets it for you
+        </li>
+      </ul>
+    </div>
+
+    <div class="auth__form">
+      <h1 class="page__title" style="font-size:1.85rem">Create an account</h1>
+      <p class="page__sub" style="margin-bottom:1.75rem">
+        Your phone number is what buyers use to reach you.
+      </p>
+
+      <div class="flash" id="flash" hidden></div>
+
+      <!-- The most consequential answer on the form, so it gets two cards
+           rather than being buried in a dropdown. -->
+      <fieldset class="field" style="border:0;padding:0;margin-inline:0">
+        <legend>I am a</legend>
+        <div class="roles">
+          <label class="role">
+            <input type="radio" name="role" value="farmer" checked>
+            <span class="role__title">Farmer</span>
+            <span class="role__desc">I have produce to sell</span>
+          </label>
+          <label class="role">
+            <input type="radio" name="role" value="buyer">
+            <span class="role__title">Buyer</span>
+            <span class="role__desc">I want to buy in bulk</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="name">Full name</label>
+        <input class="input" id="name" type="text" autocomplete="name" placeholder="Amina Yakubu">
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input class="input" id="email" type="email" autocomplete="email" placeholder="amina@example.com">
+      </div>
+
+      <div class="field">
+        <label for="phone">Phone number</label>
+        <input class="input" id="phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="08031122334">
+        <p class="field__hint">This is shown on your listings. Buyers will call and WhatsApp it.</p>
+      </div>
+
+      <div class="field">
+        <label for="location">Town and state</label>
+        <input class="input" id="location" type="text" placeholder="Jos, Plateau">
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input class="input" id="password" type="password" autocomplete="new-password" placeholder="At least 6 characters">
+      </div>
+
+      <button class="btn btn--lime btn--block" id="submit">Create account</button>
+
+      <p class="field__hint" style="text-align:center;margin-top:1.15rem">
+        Already registered? <a href="/login.html"><strong>Log in</strong></a>
+      </p>
+    </div>
+
+  </div>
+</main>
+
+<script src="/js/app.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/auth.js"></script>
+</body>
+</html>

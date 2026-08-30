@@ -1,0 +1,2295 @@
+/* ==========================================================================
+   EMBU MARKETPLACE stylesheet
+
+   The design idea is a market price board. Produce is sold off a board in a
+   real market: the crop chalked up, the price set large beside it, the trader
+   standing behind it. So the surfaces here are deep field green, the paper is
+   warm and slightly off-white the way newsprint is, prices are set in a mono
+   with tabular figures so columns of them line up, and the running strip under
+   the hero behaves like the price ticker painted along a market wall.
+
+   The headings are set in Fraunces, a serif with an optical-size axis, which
+   gives the board the feel of a printed almanac rather than of an interface.
+   Body text is Inter, which was drawn for screens and stays legible at the
+   small sizes a listing description ends up at on a phone.
+
+   Brand colours are taken from the Embu Marketplace logo: a deep forest green
+   and a bright leaf lime. Harvest gold appears only on dark surfaces, where it
+   has the contrast to carry data.
+   ========================================================================== */
+
+/* --------------------------------------------------------------- tokens */
+
+:root {
+  /* brand greens, pulled from the logo */
+  --forest-900: #0B2E16;
+  --forest-800: #0F3D1E;
+  --forest-700: #16532A;
+  --forest-600: #1D6B35;
+  --lime-600:   #4E9C1E;
+  --lime-700:   #3E7D18;   /* small text on paper, 4.6:1 */
+  --lime-500:   #63B926;
+  --lime-400:   #8FD14F;
+
+  /* harvest gold, dark surfaces only, it has no contrast on paper */
+  --harvest:    #E5A50A;
+
+  /* paper and ink */
+  --ink:        #14180F;
+  --ink-soft:   #5C6350;
+  --ink-faint:  #79806A;
+  --paper:      #F3F4EA;
+  --card:       #FCFCF7;
+  --line:       #D9DDC9;
+  --line-soft:  #E6E9DA;
+
+  /* on dark green */
+  --on-dark:        #F2F5EC;
+  --on-dark-soft:   #AFBFA4;
+
+  --clay:       #B23A22;   /* destructive, and the sold stamp */
+  --clay-tint:  #FAEBE6;
+
+  --radius:    6px;
+  --radius-lg: 12px;
+
+  --shadow-sm: 0 1px 2px rgba(20, 24, 15, 0.06);
+  --shadow:    0 2px 4px rgba(20, 24, 15, 0.05), 0 12px 28px -12px rgba(20, 24, 15, 0.18);
+  --shadow-lg: 0 4px 8px rgba(20, 24, 15, 0.06), 0 24px 48px -20px rgba(11, 46, 22, 0.32);
+
+  --display: 'Fraunces', ui-serif, Georgia, 'Times New Roman', serif;
+  --body:    'Inter', ui-sans-serif, system-ui, sans-serif;
+  --mono:    'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ------------------------------------------------------------- baseline */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Fraunces and Inter both carry an optical-size axis. Letting the browser
+   drive it means a 4.5rem hero heading gets the high-contrast display cut
+   while a 0.98rem card heading gets the sturdier text cut, which is the
+   reason for choosing a face with the axis in the first place. */
+html { font-optical-sizing: auto; }
+
+a { color: inherit; }
+img { max-width: 100%; display: block; }
+button { font: inherit; }
+
+/* The browser's own `[hidden] { display: none }` sits in the user-agent
+   stylesheet, so ANY author `display` declaration beats it regardless of
+   specificity: `img`, `.grid`, `.stats` and `.rows` all set one, and all of
+   them are toggled with the hidden attribute. Restating the rule here puts it
+   back in the author layer where it belongs. */
+[hidden] { display: none !important; }
+
+:focus-visible {
+  outline: 3px solid var(--lime-600);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+::selection { background: var(--lime-400); color: var(--forest-900); }
+
+.wrap { width: min(1200px, 100% - 2.5rem); margin-inline: auto; }
+.wrap--tight { width: min(720px, 100% - 2.5rem); margin-inline: auto; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Skip link, the first thing a keyboard user hits on every page. */
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -100%;
+  z-index: 100;
+  background: var(--forest-800);
+  color: var(--on-dark);
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--radius);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.skip:focus { top: 1rem; }
+
+/* Numbers that sit in a column (prices, quantities, stat figures) are set
+   in mono with tabular figures so the digits align down the page. */
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* A small uppercase label with a rule running in front of it. Used to open
+   sections without resorting to another heading level. */
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0 0 1rem;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 2px;
+  background: var(--lime-500);
+  flex: none;
+}
+
+.eyebrow--onDark { color: var(--lime-400); }
+.eyebrow--onDark::before { background: var(--harvest); }
+.eyebrow--center { justify-content: center; }
+
+/* --------------------------------------------------------------- top bar */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(243, 244, 234, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar__inner {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 72px;
+}
+
+/* The logo lockup: the mark cropped out of the supplied logo file, sitting on
+   a white chip, with the wordmark set beside it in two lines. */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  margin-right: auto;
+  flex: none;
+  min-height: 44px;
+}
+
+.logo__chip {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #fff;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+/* The supplied logo is a square: the bag mark sits in the upper half, the
+   wordmark below it. The chip is square too, so object-fit leaves no overflow
+   for object-position to shift, so the crop has to be done with a transform.
+
+   For `scale(S) translateY(T)` the window onto the image works out to
+   (0.5 - T) ± 0.5/S. At S = 1.55 and T = 21.8% that is -4% to 60.5% of the
+   file. Measured against the artwork, the mark occupies 7% to 56.5% and the
+   wordmark starts at 62%, so the chip gets the whole mark and none of the
+   wordmark, and the 64.5%-wide window clears the mark's 19-81% width. */
+.logo__chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.55) translateY(21.8%);
+}
+
+/* The same chip at the sizes the footer and the auth panel need. */
+.logo__chip--lg { width: 64px; height: 64px; border-radius: 16px; }
+
+.logo__word {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.logo__word b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.18rem;
+  letter-spacing: -0.01em;
+  color: var(--forest-800);
+}
+
+.logo__word span {
+  font-family: var(--mono);
+  font-size: 0.56rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--lime-700);
+  margin-top: 3px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.nav a {
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.94rem;
+  color: var(--ink);
+  padding-block: 0.7rem;
+  position: relative;
+  white-space: nowrap;
+}
+
+/* The underline grows out from the left rather than fading in. */
+.nav a:not(.btn)::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: var(--lime-500);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s var(--ease);
+}
+
+.nav a:not(.btn):hover::after { transform: scaleX(1); }
+
+.nav__who {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* The little green dot beside the signed-in name. */
+.nav__who::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--lime-500);
+  flex: none;
+}
+
+/* Hamburger, only ever visible on small screens. */
+.navToggle {
+  display: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: pointer;
+  padding: 0;
+  place-items: center;
+  color: var(--forest-800);
+}
+
+.navToggle:hover { border-color: var(--forest-700); }
+
+/* ---------------------------------------------------------------- buttons */
+
+.btn {
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 0.94rem;
+  padding: 0.75rem 1.35rem;
+  border: 1px solid var(--forest-700);
+  border-radius: var(--radius);
+  background: var(--forest-700);
+  color: var(--on-dark);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  line-height: 1.2;
+  min-height: 44px;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease),
+              transform 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.btn:hover {
+  background: var(--forest-800);
+  border-color: var(--forest-800);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn:active { transform: translateY(0); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn svg { flex: none; }
+
+/* The lime button carries forest-green text, not white, because white on this lime
+   only reaches 2.5:1, the dark green reaches 4.9:1. */
+.btn--lime {
+  background: var(--lime-500);
+  border-color: var(--lime-500);
+  color: var(--forest-900);
+}
+
+.btn--lime:hover { background: var(--lime-400); border-color: var(--lime-400); }
+
+.btn--ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.btn--ghost:hover { background: var(--card); border-color: var(--forest-700); color: var(--forest-800); }
+
+/* A ghost button sitting on a dark green panel. */
+.btn--ghostDark {
+  background: transparent;
+  color: var(--on-dark);
+  border-color: rgba(242, 245, 236, 0.35);
+}
+
+.btn--ghostDark:hover { background: rgba(242, 245, 236, 0.1); border-color: var(--on-dark); }
+
+.btn--danger {
+  background: transparent;
+  color: var(--clay);
+  border-color: rgba(178, 58, 34, 0.4);
+}
+
+.btn--danger:hover { background: var(--clay); border-color: var(--clay); color: #fff; }
+
+.btn--small { padding: 0.4rem 0.9rem; font-size: 0.83rem; min-height: 44px; }
+.btn--block { display: flex; width: 100%; }
+
+/* ------------------------------------------------------------------ hero */
+
+.hero {
+  position: relative;
+  background: var(--forest-800);
+  color: var(--on-dark);
+  overflow: hidden;
+}
+
+/* Faint diagonal ruling across the hero, like the grain of a painted board. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.028) 0 1px,
+    transparent 1px 9px
+  );
+  pointer-events: none;
+}
+
+/* A wash of lime bleeding in from the right, behind the photographs. */
+.hero::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  right: -12%;
+  width: 62%;
+  height: 150%;
+  background: radial-gradient(ellipse at center, rgba(99, 185, 38, 0.22), transparent 62%);
+  pointer-events: none;
+}
+
+.hero__inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 3.5rem;
+  align-items: center;
+  padding-block: 4.5rem 4rem;
+}
+
+/* Fraunces sets about 3% wider than the grotesque this replaced, which was
+   enough to push "What the farm has," past the width of the hero column and
+   strand "has," alone on a line of its own. The clamp is scaled down to match,
+   rather than the column being widened, because the column width is what holds
+   the hero text and the photo cluster in balance. */
+.hero__title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 5.2vw, 4.2rem);
+  line-height: 1;
+  letter-spacing: -0.015em;
+  margin: 0 0 1.25rem;
+  max-width: 15ch;
+  text-wrap: balance;
+}
+
+.hero__title em {
+  font-style: normal;
+  color: var(--lime-400);
+  position: relative;
+  white-space: nowrap;
+}
+
+/* A hand-drawn-feeling underscore beneath the highlighted phrase. */
+.hero__title em::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 0.06em;
+  height: 0.09em;
+  background: var(--harvest);
+  opacity: 0.7;
+  border-radius: 2px;
+}
+
+.hero__lede {
+  max-width: 46ch;
+  color: var(--on-dark-soft);
+  margin: 0 0 2rem;
+  font-size: 1.075rem;
+  line-height: 1.6;
+}
+
+.hero__actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 2.75rem;
+}
+
+/* Three figures under the hero copy, divided by hairlines. */
+.hero__facts {
+  display: flex;
+  gap: 2.25rem;
+  flex-wrap: wrap;
+  border-top: 1px solid rgba(242, 245, 236, 0.16);
+  padding-top: 1.6rem;
+}
+
+.fact__n {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--harvest);
+  letter-spacing: -0.02em;
+}
+
+.fact__label {
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: var(--on-dark-soft);
+  margin-top: 0.45rem;
+}
+
+/* --- the photo cluster ---------------------------------------------------
+
+   Three crop photographs stacked off-axis rather than one flat hero image.
+   The rotation is small and deliberate, so it reads as photographs laid on a
+   table rather than as a rendered composition. */
+
+.heroShots {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  max-width: 460px;
+  margin-left: auto;
+  width: 100%;
+}
+
+.heroShots figure {
+  position: absolute;
+  margin: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--forest-900);
+  border: 5px solid var(--card);
+  box-shadow: var(--shadow-lg);
+}
+
+.heroShots img { width: 100%; height: 100%; object-fit: cover; }
+
+.heroShots figure:nth-child(1) {
+  width: 62%; aspect-ratio: 4 / 5;
+  top: 0; left: 0;
+  transform: rotate(-3.5deg);
+  z-index: 2;
+}
+
+.heroShots figure:nth-child(2) {
+  width: 52%; aspect-ratio: 1 / 1;
+  top: 20%; right: 0;
+  transform: rotate(4deg);
+  z-index: 3;
+}
+
+.heroShots figure:nth-child(3) {
+  width: 46%; aspect-ratio: 4 / 3;
+  bottom: 2%; left: 14%;
+  transform: rotate(2deg);
+  z-index: 4;
+}
+
+/* A price tag pinned to the cluster, the thing the whole product is about. */
+.heroTag {
+  position: absolute;
+  right: 2%;
+  bottom: 12%;
+  z-index: 5;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.95rem;
+  box-shadow: var(--shadow-lg);
+  transform: rotate(-2deg);
+  border-left: 4px solid var(--lime-500);
+}
+
+.heroTag__crop {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.heroTag__price {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.03em;
+  margin-top: 0.15rem;
+}
+
+.heroTag__price small {
+  font-family: var(--body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* --------------------------------------------------------------- ticker */
+
+.ticker {
+  position: relative;
+  z-index: 1;
+  background: var(--forest-900);
+  border-top: 1px solid rgba(229, 165, 10, 0.28);
+  padding-block: 0.8rem;
+  overflow: hidden;
+  white-space: nowrap;
+  /* fade the strip out at both ends instead of cutting it off square */
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
+
+.ticker__track {
+  display: inline-flex;
+  gap: 2.5rem;
+  animation: ticker 52s linear infinite;
+  padding-right: 2.5rem;
+}
+
+.ticker:hover .ticker__track { animation-play-state: paused; }
+
+.ticker__item {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--on-dark-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ticker__item b { color: var(--harvest); font-weight: 700; }
+
+.ticker__item::before {
+  content: '';
+  width: 5px; height: 5px;
+  background: var(--lime-500);
+  transform: rotate(45deg);
+  flex: none;
+}
+
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* --------------------------------------------------------------- filters */
+
+.filters {
+  position: sticky;
+  top: 72px;
+  z-index: 40;
+  background: rgba(243, 244, 234, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  padding-block: 0.9rem;
+}
+
+.filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/* The search field carries a magnifier drawn in the border box. */
+.search {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.search svg {
+  position: absolute;
+  left: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-faint);
+  pointer-events: none;
+}
+
+.search .input { padding-left: 2.5rem; }
+
+.filters__count {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------- form fields */
+
+.input, .select, .textarea {
+  font-family: var(--body);
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.85rem;
+  width: 100%;
+  min-height: 46px;
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.input::placeholder, .textarea::placeholder { color: var(--ink-faint); }
+
+.textarea { min-height: 130px; resize: vertical; line-height: 1.55; }
+
+.select {
+  appearance: none;
+  /* the chevron is drawn in, so no extra element is needed */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5l5-5' stroke='%235C6350' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  padding-right: 2.2rem;
+  cursor: pointer;
+}
+
+.input:hover, .select:hover, .textarea:hover { border-color: var(--ink-faint); }
+
+.input:focus, .select:focus, .textarea:focus {
+  outline: none;
+  border-color: var(--forest-700);
+  box-shadow: 0 0 0 3px rgba(99, 185, 38, 0.22);
+}
+
+.filters .search .input { width: 100%; }
+.filters .select { flex: 0 1 172px; width: auto; }
+
+.field { margin-bottom: 1.25rem; }
+
+.field > label,
+.field > legend {
+  display: block;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+  color: var(--ink-soft);
+}
+
+.field__hint {
+  font-size: 0.83rem;
+  color: var(--ink-soft);
+  margin-top: 0.4rem;
+}
+
+.field__hint strong { color: var(--ink); }
+
+.field--pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+/* A currency field: the naira sign lives in the border box, not the value. */
+.money { position: relative; }
+
+.money__sign {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.money .input { padding-left: 2rem; font-family: var(--mono); }
+
+/* ------------------------------------------------------------ grid/cards */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 1.4rem;
+  padding-block: 2.5rem 4rem;
+}
+
+.card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.24s var(--ease), box-shadow 0.24s var(--ease),
+              border-color 0.24s var(--ease);
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+  border-color: var(--lime-500);
+}
+
+.card__media { position: relative; overflow: hidden; }
+
+.card__photo {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  object-fit: cover;
+  transition: transform 0.5s var(--ease);
+}
+
+.card:hover .card__photo { transform: scale(1.045); }
+
+/* No photo: slats, like the side of a produce crate, with the crop initial
+   burned into it. Better than a grey rectangle and it stays on theme. */
+.card__photo--none {
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  background:
+    repeating-linear-gradient(
+      -50deg,
+      #E7EADA 0 14px,
+      #EFF1E4 14px 28px
+    );
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2.6rem;
+  color: #A9B199;
+}
+
+/* The crop name rides on the photograph, on a gradient scrim so it stays
+   readable whatever the photo is doing underneath. */
+.card__label {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 2.25rem 0.9rem 0.75rem;
+  background: linear-gradient(transparent, rgba(11, 46, 22, 0.86));
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.card__crop {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.12rem;
+  letter-spacing: -0.005em;
+  line-height: 1.15;
+}
+
+.card__where {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #C6D6BB;
+  text-align: right;
+  line-height: 1.3;
+  /* a long town name shrinks rather than wrapping to a second line */
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
+.card__body {
+  padding: 0.95rem 0.95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  flex: 1;
+}
+
+/* The signature: price large in mono, unit stacked underneath in small caps. */
+.price {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1.6rem;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+  display: block;
+}
+
+.price__unit {
+  display: block;
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-top: 0.35rem;
+}
+
+.card__stock {
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.card__stock b { color: var(--ink); font-weight: 700; }
+
+.card__seller {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+/* The farmer's initial, as a small green token. */
+.avatar {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--forest-700);
+  color: var(--lime-400);
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.68rem;
+  flex: none;
+}
+
+.avatar--lg {
+  width: 46px; height: 46px;
+  font-size: 1.25rem;
+  background: var(--lime-500);
+  color: var(--forest-900);
+}
+
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* --------------------------------------------------------- sold stamp */
+
+.stamp {
+  display: inline-block;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--clay);
+  border: 2px solid var(--clay);
+  border-radius: 3px;
+  padding: 0.1rem 0.45rem;
+  transform: rotate(-4deg);
+  background: var(--clay-tint);
+}
+
+/* On a card the stamp is pinned over the photograph. */
+.card__stamp {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  z-index: 2;
+  font-size: 0.75rem;
+  transform: rotate(-8deg);
+  box-shadow: var(--shadow-sm);
+}
+
+.card--sold .card__photo { filter: grayscale(0.55) brightness(0.94); }
+
+/* ---------------------------------------------------- skeleton loading */
+
+/* Cards keep their shape while the data is in flight, so the grid does not
+   jump when it arrives. */
+.skeleton {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--card);
+}
+
+.sk {
+  background: linear-gradient(90deg, #E7EADA 25%, #F1F3E7 50%, #E7EADA 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.sk--photo { aspect-ratio: 4 / 3; width: 100%; }
+.sk--line { height: 12px; border-radius: 3px; margin: 0.85rem 0.95rem 0; }
+.sk--line.is-short { width: 45%; }
+.sk--line.is-mid { width: 68%; }
+.sk--line:last-child { margin-bottom: 1.4rem; }
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* ------------------------------------------------------------ page bits */
+
+.page { padding-block: 2.75rem 4.5rem; }
+
+.page__title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.9rem, 4.5vw, 2.8rem);
+  letter-spacing: -0.015em;
+  line-height: 1.04;
+  margin: 0 0 0.55rem;
+  text-wrap: balance;
+}
+
+.page__sub {
+  color: var(--ink-soft);
+  margin: 0 0 2rem;
+  max-width: 54ch;
+  font-size: 1.02rem;
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.narrow { width: min(470px, 100%); margin-inline: auto; }
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 500;
+  color: var(--ink-soft);
+  text-decoration: none;
+  margin-bottom: 1rem;
+  min-height: 44px;
+  transition: color 0.18s var(--ease), gap 0.18s var(--ease);
+}
+
+.back:hover { color: var(--forest-700); gap: 0.65rem; }
+
+/* --------------------------------------------------- how it works band */
+
+.band { padding-block: 4.5rem; border-top: 1px solid var(--line); }
+
+/* The top bar and the filter bar are both sticky, so an anchor jump has to
+   clear them or the section heading lands underneath. */
+#board { scroll-margin-top: 72px; }
+.band[id] { scroll-margin-top: 9rem; }
+.band--sunk { background: #EDEFE2; }
+
+.band__head { max-width: 58ch; margin-bottom: 3rem; }
+
+.band__title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.7rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.015em;
+  line-height: 1.06;
+  margin: 0 0 0.7rem;
+  text-wrap: balance;
+}
+
+.band__lede { color: var(--ink-soft); margin: 0; font-size: 1.02rem; }
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 2.25rem;
+}
+
+/* Oversized outlined numerals, offset behind the step heading. Deliberately
+   not three identical icon-in-a-circle cards. */
+.step { position: relative; padding-top: 3.1rem; }
+
+.step__n {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 4rem;
+  line-height: 0.75;
+  letter-spacing: -0.02em;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--lime-500);
+  position: absolute;
+  top: 0;
+  left: -0.06em;
+  z-index: 0;
+  opacity: 0.55;
+  user-select: none;
+}
+
+.step__title {
+  position: relative;
+  z-index: 1;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.008em;
+  margin: 0 0 0.5rem;
+}
+
+.step p { color: var(--ink-soft); margin: 0; font-size: 0.96rem; }
+
+/* --------------------------------------------------------- trust strip */
+
+.trust {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--card);
+}
+
+.trust__item {
+  padding: 1.5rem 1.4rem;
+  border-right: 1px solid var(--line);
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+}
+
+.trust__item:last-child { border-right: 0; }
+
+.trust__icon {
+  width: 36px; height: 36px;
+  border-radius: 9px;
+  background: #E7F2DC;
+  color: var(--forest-700);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.trust__item h3 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.98rem;
+  letter-spacing: -0.005em;
+  margin: 0.1rem 0 0.2rem;
+}
+
+.trust__item p { margin: 0; font-size: 0.86rem; color: var(--ink-soft); line-height: 1.45; }
+
+/* --------------------------------------------------------------- join CTA */
+
+/* The one place the supplied flyer artwork appears: alongside the sign-up
+   invitation, treated as a photograph of the brand rather than as a hero. */
+.join {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  background: var(--forest-800);
+  color: var(--on-dark);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  align-items: stretch;
+}
+
+.join__copy { padding: 3rem 2.75rem; align-self: center; }
+
+.join__title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+  margin: 0 0 0.8rem;
+  text-wrap: balance;
+}
+
+.join__lede { color: var(--on-dark-soft); margin: 0 0 1.75rem; max-width: 44ch; }
+
+.join__art { position: relative; min-height: 280px; }
+
+.join__art img { width: 100%; height: 100%; object-fit: cover; }
+
+/* The flyer is a busy image, so a green wash pulls it back and it reads as a
+   panel of the page rather than as a pasted-in advert. */
+.join__art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--forest-800), rgba(15, 61, 30, 0.35) 45%, rgba(15, 61, 30, 0.1));
+}
+
+/* --------------------------------------------------------- listing detail */
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 3rem;
+  align-items: start;
+}
+
+.detail__photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+}
+
+.detail__price {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: clamp(2.2rem, 5vw, 3rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+
+.detail__price small {
+  font-family: var(--body);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  letter-spacing: 0;
+}
+
+.specs { margin: 1.75rem 0 0; }
+
+.spec {
+  border-top: 1px solid var(--line);
+  padding-block: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.95rem;
+}
+
+.spec dt {
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin: 0;
+  padding-top: 0.15rem;
+}
+
+.spec dd { margin: 0; text-align: right; font-weight: 600; }
+
+/* The contact panel is sticky on desktop, because the phone number is the point of
+   the page, so it should not scroll away while the description is read. */
+.seller {
+  background: var(--forest-800);
+  color: var(--on-dark);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  position: sticky;
+  top: 96px;
+  box-shadow: var(--shadow);
+}
+
+.seller__head { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.4rem; }
+
+.seller__name {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+  line-height: 1.15;
+}
+
+.seller__where {
+  color: var(--on-dark-soft);
+  font-size: 0.85rem;
+  margin: 0.15rem 0 0;
+}
+
+.seller .btn + .btn { margin-top: 0.6rem; }
+
+/* A safety note, set apart so it does not read as ordinary body copy. */
+.note {
+  display: flex;
+  gap: 0.7rem;
+  background: #FBF4E2;
+  border: 1px solid #EBD9A8;
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  font-size: 0.86rem;
+  color: #6B5312;
+  margin-top: 1.1rem;
+  line-height: 1.5;
+}
+
+.note svg { flex: none; margin-top: 2px; color: #B98A0C; }
+
+/* ----------------------------------------------------- mobile call bar */
+
+.callbar { display: none; }
+
+@media (max-width: 980px) {
+  .callbar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: var(--forest-800);
+    border-top: 1px solid rgba(242, 245, 236, 0.16);
+    padding: 0.7rem 1.1rem;
+    /* clear the home indicator on phones that have one */
+    padding-bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 24px -12px rgba(11, 46, 22, 0.6);
+  }
+
+  .callbar__price {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--harvest);
+    line-height: 1.1;
+    min-width: 0;
+  }
+
+  .callbar__price small {
+    display: block;
+    font-family: var(--body);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--on-dark-soft);
+    margin-top: 2px;
+  }
+
+  .callbar .btn { margin-left: auto; flex: none; }
+
+  /* Keep the bar from covering the last of the page content. */
+  body.has-callbar { padding-bottom: 5.5rem; }
+}
+
+/* --------------------------------------------------------- dashboard */
+
+.rows { display: flex; flex-direction: column; gap: 0.85rem; }
+
+.row {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.15rem 1.35rem;
+  display: flex;
+  align-items: center;
+  gap: 1.35rem;
+  flex-wrap: wrap;
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.row:hover { border-color: var(--ink-faint); box-shadow: var(--shadow-sm); }
+
+.row--sold { background: #F0F1E7; }
+
+.row__thumb {
+  width: 62px; height: 62px;
+  border-radius: var(--radius);
+  object-fit: cover;
+  flex: none;
+  border: 1px solid var(--line);
+}
+
+.row__main { flex: 1 1 240px; min-width: 0; }
+
+.row__crop {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.12rem;
+  letter-spacing: -0.008em;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.row__meta { font-size: 0.84rem; color: var(--ink-soft); margin-top: 0.25rem; }
+
+.row__price {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.03em;
+  text-align: right;
+}
+
+.row__actions { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2.25rem;
+}
+
+.stat {
+  background: var(--forest-800);
+  color: var(--on-dark);
+  border-radius: var(--radius-lg);
+  padding: 1.35rem 1.4rem;
+  position: relative;
+  overflow: hidden;
+}
+
+/* A lime rule down the left edge of each figure. */
+.stat::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--lime-500);
+}
+
+.stat--muted { background: var(--forest-900); }
+.stat--muted::before { background: var(--on-dark-soft); }
+
+.stat__n {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1.85rem;
+  line-height: 1;
+  color: var(--harvest);
+  letter-spacing: -0.04em;
+}
+
+.stat__label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: var(--on-dark-soft);
+  margin-top: 0.5rem;
+}
+
+/* --------------------------------------------------- auth split layout */
+
+/* Sign-in and sign-up put the form beside a green panel carrying the logo and
+   a line about why an account is worth having. */
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  margin-block: 2.5rem 4rem;
+}
+
+.auth__aside {
+  background: var(--forest-800);
+  color: var(--on-dark);
+  padding: 2.75rem 2.25rem;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth__aside::after {
+  content: '';
+  position: absolute;
+  bottom: -55%;
+  left: -35%;
+  width: 150%;
+  height: 110%;
+  background: radial-gradient(circle, rgba(99, 185, 38, 0.24), transparent 65%);
+}
+
+.auth__logo {
+  margin-bottom: 1.75rem;
+  position: relative;
+  z-index: 1;
+  border-color: transparent;
+}
+
+.auth__pitch {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.55rem;
+  letter-spacing: -0.012em;
+  line-height: 1.15;
+  margin: 0 0 1rem;
+  position: relative;
+  z-index: 1;
+}
+
+.auth__list {
+  list-style: none;
+  padding: 0;
+  margin: 2.5rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  position: relative;
+  z-index: 1;
+}
+
+.auth__list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-size: 0.9rem;
+  color: var(--on-dark-soft);
+  line-height: 1.45;
+}
+
+.auth__list svg { flex: none; color: var(--lime-400); margin-top: 3px; }
+
+.auth__form { padding: 2.75rem 2.5rem; }
+
+/* The role picker on sign-up: two cards, not a dropdown. Choosing between
+   selling and buying is the most consequential answer on the form. */
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+
+.role {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+  display: block;
+}
+
+.role input { position: absolute; opacity: 0; pointer-events: none; }
+
+.role:hover { border-color: var(--ink-faint); }
+
+.role__title {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.role__desc { font-size: 0.8rem; color: var(--ink-soft); margin-top: 0.2rem; line-height: 1.4; }
+
+.role:has(input:checked) {
+  border-color: var(--forest-700);
+  background: #EDF4E5;
+  box-shadow: inset 0 0 0 1px var(--forest-700);
+}
+
+.role:has(input:focus-visible) { outline: 3px solid var(--lime-600); outline-offset: 2px; }
+
+/* -------------------------------------------------- messages and states */
+
+.flash {
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  font-size: 0.92rem;
+  margin-bottom: 1.3rem;
+  border: 1px solid;
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+
+.flash--error { background: var(--clay-tint); border-color: rgba(178, 58, 34, 0.35); color: #7C2415; }
+.flash--ok    { background: #E8F2DE; border-color: rgba(78, 156, 30, 0.4); color: #2C5416; }
+
+.empty {
+  text-align: center;
+  padding: 4rem 1.5rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-lg);
+  margin-block: 2rem 4rem;
+  background: rgba(252, 252, 247, 0.55);
+}
+
+.empty__icon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: #E7F2DC;
+  color: var(--forest-700);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 1.25rem;
+}
+
+.empty h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.45rem;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.5rem;
+}
+
+.empty p {
+  color: var(--ink-soft);
+  margin: 0 auto 1.5rem;
+  max-width: 44ch;
+}
+
+.loading {
+  text-align: center;
+  padding: 3.5rem 1rem;
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* --------------------------------------------------------------- footer */
+
+.footer {
+  background: var(--forest-900);
+  color: var(--on-dark-soft);
+  padding-block: 3.25rem 2rem;
+  font-size: 0.9rem;
+  margin-top: auto;
+}
+
+/* The brand column, then one column per link list. The brand takes the larger
+   share because it carries a sentence rather than a short list. */
+.footer__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  gap: 2.5rem;
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid rgba(242, 245, 236, 0.12);
+}
+
+.footer__brand { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.9rem; }
+
+.footer__brand .logo__chip { width: 40px; height: 40px; border-radius: 10px; border-color: transparent; }
+
+.footer__brand b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--on-dark);
+  letter-spacing: -0.008em;
+}
+
+.footer__tagline { max-width: 34ch; line-height: 1.55; margin: 0; }
+
+.footer h4 {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--lime-400);
+  margin: 0 0 1rem;
+  font-weight: 500;
+}
+
+.footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+
+.footer a { text-decoration: none; transition: color 0.18s var(--ease); }
+.footer a:hover { color: var(--lime-400); }
+
+.footer__base {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 1.75rem;
+  font-size: 0.82rem;
+  color: #8CA07F;
+}
+
+/* ---------------------------------------------------------- entrance */
+
+/* Cards and steps rise into place as they arrive. Purely decorative, since the
+   final state is the default, and JS only adds the class to animate it. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.rise { animation: rise 0.42s var(--ease) both; }
+
+/* --------------------------------------------------------------- mobile */
+
+@media (max-width: 980px) {
+  .hero__inner { grid-template-columns: 1fr; gap: 2.5rem; padding-block: 3rem; }
+  .heroShots { max-width: 400px; margin-inline: auto; }
+  .detail { grid-template-columns: 1fr; gap: 2rem; }
+  .seller { position: static; }
+  .join { grid-template-columns: 1fr; }
+  .join__art { min-height: 200px; order: -1; }
+  .join__art::after { background: linear-gradient(180deg, rgba(15, 61, 30, 0.15), var(--forest-800)); }
+  .auth { grid-template-columns: 1fr; }
+  .auth__aside { padding: 2rem; }
+  .auth__list { margin-top: 1.5rem; }
+  /* Three items in two columns would leave one list stranded on a row of its
+     own, so the brand takes the full width and the two lists sit beside each
+     other underneath it. */
+  .footer__grid { grid-template-columns: 1fr 1fr; gap: 2rem; }
+  .footer__grid > :first-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) {
+  .topbar__inner { min-height: 64px; }
+
+  /* The nav becomes a panel that drops from under the bar. */
+  .navToggle { display: grid; }
+
+  .nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0.75rem 1.25rem 1.25rem;
+  }
+
+  .nav.is-open { display: flex; }
+
+  .nav a:not(.btn) {
+    padding-block: 0.85rem;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .nav a:not(.btn)::after { display: none; }
+  .nav .btn { margin-top: 0.85rem; }
+  .nav__who { padding-block: 0.85rem; border-bottom: 1px solid var(--line-soft); }
+
+  .filters { top: 64px; }
+  .filters .select { flex: 1 1 calc(50% - 0.4rem); }
+  .field--pair { grid-template-columns: 1fr; gap: 0; }
+  .row__actions { width: 100%; }
+  .row__price { text-align: left; }
+  .trust__item { border-right: 0; border-bottom: 1px solid var(--line); }
+  .trust__item:last-child { border-bottom: 0; }
+  .join__copy, .auth__form { padding: 2rem 1.5rem; }
+  .band { padding-block: 3.25rem; }
+  .panel { padding: 1.35rem; }
+  .roles { grid-template-columns: 1fr; }
+  .footer__grid { grid-template-columns: 1fr; gap: 1.75rem; }
+  .hero__facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+}
+
+@media (max-width: 400px) {
+  .logo__word b { font-size: 1.05rem; }
+  .grid { grid-template-columns: 1fr; }
+}
+
+/* ------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .ticker__track { animation: none; transform: none; }
+  .btn:hover, .card:hover { transform: none; }
+  .card:hover .card__photo { transform: none; }
+}
+
+/* ------------------------------------------------------------- printing */
+
+@media print {
+  .topbar, .filters, .footer, .ticker, .hero, .band, .join { display: none; }
+  body { background: #fff; }
+  .seller { background: #fff; color: #000; border: 1px solid #999; }
+}
+
+/* ==========================================================================
+   THE INTERACTION LAYER
+
+   Everything below is what the page does back at you: the progress bar, the
+   toasts, the confirm dialog, the lightbox, the filter chips, the reveals.
+   It is kept in one block at the end rather than filed next to the components
+   it decorates, so that the earlier sections stay readable as a description of
+   the page at rest.
+
+   Two rules hold throughout. Nothing here is load-bearing: strip the whole
+   block and every page still reads and every control still works. And every
+   animation is inside the reduced-motion guard at the very bottom.
+   ========================================================================== */
+
+/* ------------------------------------------------------------- progress */
+
+/* Sits above everything, including the sticky header, because it reports on
+   the whole window rather than on any one part of it. */
+.progress {
+  position: fixed;
+  top: 0; left: 0;
+  height: 2px;
+  width: 100%;
+  z-index: 300;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--lime-500), var(--harvest));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Runs quickly to 80% and then crawls. A bar that reaches the end before the
+   response does has told the user something untrue, so it never gets there on
+   its own. */
+.progress.is-busy {
+  opacity: 1;
+  animation: progressCrawl 9s var(--ease) forwards;
+}
+
+.progress.is-done {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform 160ms var(--ease), opacity 220ms 140ms;
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes progressCrawl {
+  0%   { transform: scaleX(0); }
+  30%  { transform: scaleX(0.45); }
+  60%  { transform: scaleX(0.7); }
+  100% { transform: scaleX(0.86); }
+}
+
+/* --------------------------------------------------------------- toasts */
+
+.toasts {
+  position: fixed;
+  z-index: 260;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: min(24rem, calc(100vw - 2.5rem));
+  pointer-events: none;
+}
+
+/* The call bar owns the bottom of the viewport on a phone, and it is the most
+   important control on the page, so the toasts move above it rather than
+   landing on top of it. */
+.has-callbar .toasts { bottom: 5.5rem; }
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius);
+  background: var(--forest-800);
+  color: var(--on-dark);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  cursor: pointer;
+  pointer-events: auto;
+  /* Start below and transparent; .is-in removes both. */
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+  transition: opacity 220ms var(--ease), transform 220ms var(--ease);
+}
+
+.toast.is-in { opacity: 1; transform: none; }
+.toast svg { flex: none; margin-top: 0.15rem; }
+.toast--ok svg { color: var(--lime-400); }
+
+/* An error keeps the clay colour it has everywhere else on the site, so the
+   meaning does not have to be relearned per component. */
+.toast--error {
+  background: #6E2314;
+  box-shadow: var(--shadow-lg);
+}
+.toast--error svg { color: #FFC9BC; }
+
+/* ---------------------------------------------------------------- modal */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 280;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(11, 46, 22, 0.55);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 180ms var(--ease);
+}
+
+.modal.is-in { opacity: 1; }
+
+.modal__box {
+  width: min(27rem, 100%);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 1.6rem;
+  transform: translateY(10px) scale(0.98);
+  transition: transform 200ms var(--ease);
+}
+
+.modal.is-in .modal__box { transform: none; }
+
+.modal__title {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.004em;
+}
+
+.modal__body {
+  margin: 0 0 1.4rem;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+}
+
+.modal__actions {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* In a row of dashboard actions the outlined danger button is right: it is one
+   of three and should not shout. Inside the dialog it is the action being
+   confirmed, so it is filled, and the focus ring switches to clay so that a
+   keyboard user is not shown a green ring around a destructive button. */
+.modal .btn--danger {
+  background: var(--clay);
+  border-color: var(--clay);
+  color: #fff;
+}
+
+.modal .btn--danger:hover { background: #9A3020; border-color: #9A3020; }
+.modal .btn--danger:focus-visible { outline-color: var(--clay); }
+
+/* While a modal or lightbox is open the page behind it must not scroll, or a
+   phone will drift the content away underneath the dialog. */
+body.is-locked { overflow: hidden; }
+
+/* ------------------------------------------------------------- lightbox */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 290;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(11, 46, 22, 0.9);
+  cursor: zoom-out;
+  opacity: 0;
+  transition: opacity 180ms var(--ease);
+}
+
+.lightbox.is-in { opacity: 1; }
+
+.lightbox img {
+  max-width: min(72rem, 100%);
+  max-height: 88vh;
+  width: auto;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  transform: scale(0.97);
+  transition: transform 220ms var(--ease);
+}
+
+.lightbox.is-in img { transform: none; }
+
+.lightbox__close {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.1rem;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  border: 1px solid rgba(242, 245, 236, 0.25);
+  background: rgba(11, 46, 22, 0.6);
+  color: var(--on-dark);
+  cursor: pointer;
+  transition: background 160ms var(--ease), transform 160ms var(--ease);
+}
+
+.lightbox__close:hover { background: rgba(11, 46, 22, 0.9); transform: scale(1.06); }
+
+/* The photo on the detail page announces that it opens. The button sits on
+   the image rather than replacing it, so the image is still just an image to
+   anything that does not run scripts. */
+.zoom {
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(11, 46, 22, 0.78);
+  color: var(--on-dark);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+}
+
+.detail__media { position: relative; }
+.detail__media:hover .zoom,
+.zoom:focus-visible { opacity: 1; transform: none; }
+
+/* On a touch screen there is no hover to reveal it with, so it is simply
+   always visible. The width query is the belt to the hover query's braces:
+   some phones report hover support through a stylus or a paired mouse. */
+@media (hover: none), (max-width: 720px) {
+  .zoom { opacity: 1; transform: none; }
+}
+
+/* ---------------------------------------------------------- filter chips */
+
+/* What is currently filtering the board, stated in words rather than left for
+   the user to read back off three separate controls. Each chip removes its own
+   filter, which is faster than hunting for the right dropdown. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0 1.1rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+  animation: chipIn 220ms var(--ease) both;
+}
+
+.chip svg { color: var(--lime-700); flex: none; }
+.chip__value { color: var(--ink-soft); font-weight: 500; }
+
+.chip__x {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 150ms var(--ease), color 150ms var(--ease);
+}
+
+.chip__x:hover { background: var(--clay-tint); color: var(--clay); }
+
+.chips__clear {
+  border: 0;
+  background: none;
+  color: var(--lime-700);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 0.35rem 0.2rem;
+}
+
+.chips__clear:hover { color: var(--forest-700); }
+
+@keyframes chipIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ------------------------------------------------------ sticky header state */
+
+/* Flat while the page is at the top, lifted once it has scrolled. */
+.topbar {
+  transition: box-shadow 220ms var(--ease), border-color 220ms var(--ease);
+}
+
+.topbar.is-stuck {
+  box-shadow: 0 1px 0 rgba(217, 221, 201, 0.9), 0 10px 24px -18px rgba(11, 46, 22, 0.5);
+}
+
+/* ------------------------------------------------------------ back to top */
+
+.toTop {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--forest-700);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(10px) scale(0.9);
+  pointer-events: none;
+  transition: opacity 220ms var(--ease), transform 220ms var(--ease), background 160ms;
+}
+
+.toTop.is-shown { opacity: 1; transform: none; pointer-events: auto; }
+.toTop:hover { background: var(--lime-500); color: var(--forest-900); border-color: var(--lime-500); }
+
+/* The call bar on a phone occupies the same corner, so the button steps up. */
+.has-callbar .toTop { bottom: 5.5rem; }
+
+/* --------------------------------------------------------- password field */
+
+.password { position: relative; display: block; }
+.password .input { padding-right: 3rem; }
+
+.password__toggle {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition: color 150ms var(--ease), background 150ms var(--ease);
+}
+
+.password__toggle:hover { color: var(--forest-700); background: var(--line-soft); }
+.password__toggle[aria-pressed="true"] { color: var(--lime-700); }
+
+/* ---------------------------------------------------------- field errors */
+
+.field__error {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+  color: var(--clay);
+  font-size: 0.82rem;
+  font-weight: 600;
+  animation: chipIn 200ms var(--ease) both;
+}
+
+.field--bad .input,
+.field--bad .textarea,
+.field--bad .select {
+  border-color: var(--clay);
+  background: var(--clay-tint);
+}
+
+/* ------------------------------------------------------------ copy button */
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid rgba(242, 245, 236, 0.22);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--on-dark-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms var(--ease), border-color 150ms var(--ease), background 150ms var(--ease);
+}
+
+.copy:hover { color: var(--on-dark); border-color: rgba(242, 245, 236, 0.5); background: rgba(242, 245, 236, 0.06); }
+.copy.is-done { color: var(--lime-400); border-color: var(--lime-600); }
+
+/* --------------------------------------------------------- scroll reveal */
+
+/* The revealed state is the default. The class only ever removes the offset,
+   so content is never left invisible if the observer does not run. */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 620ms var(--ease), transform 620ms var(--ease);
+}
+
+[data-reveal].is-revealed { opacity: 1; transform: none; }
+
+/* A stagger, so a row of three arrives as a row rather than as three things
+   that happen to move at the same instant. */
+[data-reveal][data-delay="1"] { transition-delay: 90ms; }
+[data-reveal][data-delay="2"] { transition-delay: 180ms; }
+[data-reveal][data-delay="3"] { transition-delay: 270ms; }
+
+/* --------------------------------------------------------------- polish */
+
+/* One focus ring for the whole site, on keyboard focus only, so a mouse user
+   never sees an outline they did not ask for. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--lime-600);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* The card already lifts on hover. The photo inside it moves a little further,
+   which is what makes the lift read as depth rather than as a size change. */
+.card { transition: transform 260ms var(--ease), box-shadow 260ms var(--ease), border-color 260ms var(--ease); }
+.card__media { overflow: hidden; }
+.card__photo { transition: transform 700ms var(--ease); }
+.card:hover .card__photo { transform: scale(1.05); }
+
+/* A pressed button should acknowledge the press. */
+.btn { transition: transform 120ms var(--ease), background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease); }
+.btn:active { transform: translateY(1px); }
+.btn[disabled] { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+/* A dashboard row lifts slightly under the pointer so it is obvious which one
+   the Delete button belongs to. */
+.row { transition: background 160ms var(--ease), border-color 160ms var(--ease), transform 160ms var(--ease); }
+.row:hover { background: var(--card); border-color: var(--line); }
+
+/* A row being deleted is dimmed rather than left looking untouched while the
+   request is in flight. */
+.row.is-going { opacity: 0.45; transform: scale(0.99); pointer-events: none; }
+
+/* The stat tiles count in place rather than appearing at their final figure. */
+.stat__n { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------- reduced motion */
+
+/* One place that turns off every animation on the site, including the ones
+   defined above this block. Anything decorative jumps to its end state. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [data-reveal] { opacity: 1; transform: none; }
+  .card:hover .card__photo { transform: none; }
+  .progress { display: none; }
+}
