@@ -66,8 +66,13 @@ function plural(count, unit) {
 // "Posted 3 days ago" reads as fresher information than a bare date, and
 // freshness is exactly what a buyer is judging on a produce listing.
 function timeAgo(stamp) {
-  // SQLite hands back "YYYY-MM-DD HH:MM:SS" in UTC.
-  const then = new Date(String(stamp).replace(' ', 'T') + 'Z');
+  // Postgres TIMESTAMPTZ arrives as ISO 8601 with a zone, which Date parses
+  // directly. The old SQLite format was "YYYY-MM-DD HH:MM:SS" with no zone,
+  // which had to have a T and a Z bolted on; doing that to an ISO string
+  // produces a trailing ZZ and an Invalid Date, so it is handled first.
+  const raw = String(stamp);
+  const isIso = raw.includes('T') || raw.endsWith('Z');
+  const then = new Date(isIso ? raw : raw.replace(' ', 'T') + 'Z');
   if (Number.isNaN(then.getTime())) return String(stamp).split(' ')[0];
 
   const days = Math.floor((Date.now() - then.getTime()) / 86_400_000);
@@ -84,6 +89,10 @@ function timeAgo(stamp) {
 // absolute path under /images). Everything that renders a photo goes through here.
 function imageUrl(image) {
   const name = String(image);
+  // Three cases now. A farmer's upload is a full https URL from blob storage,
+  // a sample photo that ships with the app starts with /, and a bare filename
+  // is a leftover from the days when uploads were written to public/uploads.
+  if (name.startsWith('http://') || name.startsWith('https://')) return name;
   return name.startsWith('/') ? name : `/uploads/${name}`;
 }
 

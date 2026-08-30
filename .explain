@@ -76,12 +76,17 @@ never to LOOK.
                                            npm start. Nothing to compile, no
                                            bundler config to go stale.
   Backend    Node.js + Express 5           Minimal, familiar, well documented.
-  Database   SQLite                        One file. No database server to
-                                           install or keep running.
+  Database   PostgreSQL (pg)               A server the app dials out to, so
+                                           it outlives a serverless container.
   Passwords  bcryptjs                      Pure JavaScript, so it installs
                                            everywhere. No native build.
   Sessions   express-session               Cookie sessions, no token plumbing.
-  Uploads    multer                        Multipart parsing, writes to disk.
+             + connect-pg-simple           Session rows live in Postgres, not
+                                           in one container's memory.
+  Uploads    multer + @vercel/blob         Multipart parsing, then the bytes go
+                                           to blob storage rather than to disk.
+  Hosting    Vercel                        Serverless function for the API,
+                                           CDN for the static frontend.
 
 Four runtime dependencies. That is the entire list. There is no React, no
 Tailwind, no ORM, no bundler, no test framework pulled in for its own sake.
@@ -106,9 +111,15 @@ project.
 
   db/
     schema.sql            The two tables and their indexes. Idempotent.
-    database.js           Picks a SQLite driver, opens the file, runs schema.
+    database.js           Opens the Postgres pool. Exports the query helpers
+                          one(), many(), run() and query(), plus migrate().
+    migrate.js            Applies schema.sql. npm run migrate.
     seed.js               Six sample users and twelve listings with photos.
-    marketplace.db        Created on first run. Gitignored.
+
+  api/
+    index.js              Vercel entry point. Exports the same Express app;
+                          server.js skips listen() when process.env.VERCEL is
+                          set, so one app serves both ways.
 
   lib/
     validate.js           Every input rule in the system, in one file.
@@ -189,7 +200,7 @@ Three decisions worth explaining:
   unit column decides which is meaningful.
 
   THE IMAGE COLUMN HOLDS TWO KINDS OF PATH. Either a bare filename, which means
-  a photo a farmer uploaded and which lives in public/uploads, or a path
+  a photo a farmer uploaded, which is now a full https URL in blob storage, or a path
   starting with "/", which means one of the sample photos that ship with the
   project under public/images/produce. One helper, imageUrl() in app.js, decides
   which is which, and every place that renders a photo calls it. The
@@ -366,6 +377,13 @@ from the public board while remaining on its owner's dashboard.
 --------------------------------------------------------------------------------
 10. FILE UPLOADS
 --------------------------------------------------------------------------------
+
+Historically multer wrote the file to public/uploads before the route handler
+ran, which is why the code below discards it on every rejection path. Uploads
+now go to blob storage from an in-memory buffer instead, so a rejected request
+leaves nothing behind and the photo is only sent once validation has passed.
+The original note is kept because the ordering problem it describes is the
+reason the code is shaped the way it is:
 
 multer writes the file to public/uploads before the route handler runs. That
 ordering causes most of the care in routes/listings.js.
@@ -567,36 +585,66 @@ RESPONSIVE
 
 
 --------------------------------------------------------------------------------
-14. THE DATABASE DRIVER, AND A PROBLEM WORTH RECORDING
+14. THE DATABASE, AND WHY IT MOVED
 --------------------------------------------------------------------------------
 
-better-sqlite3 is a compiled C addon. npm install only works when a prebuilt
-binary exists for the exact Node version in use. On Node 25 there was none, so
-npm fell back to building from source and stopped on a missing Windows SDK. The
-whole install rolled back, including Express, and nothing ran.
+This project started on SQLite, and for a laptop that was the right choice: one
+file beside the code, no server to install or keep running, and the whole
+database copyable. Two versions of that survive in the git history, including a
+dual-driver arrangement that fell back from better-sqlite3 to node:sqlite so
+that a machine without C++ build tools could still run npm install.
 
-"First install Visual Studio" is not an acceptable answer for a project whose
-promise is that one command is enough. So better-sqlite3 was moved to
-optionalDependencies, and db/database.js tries it first and falls back to
-node:sqlite, which is built into Node 22.5 and newer and compiles nothing.
+Deploying to Vercel ended it. A serverless function has:
 
-Both expose .prepare() and .exec() with the same shape, which is all this
-project uses, so no route or query needed changing. The server prints which
-driver answered on boot, and /api/health reports it too.
+  - a read-only filesystem, except /tmp. SQLite could not create its file, and
+    routes/listings.js called fs.mkdirSync() for the uploads folder at import
+    time, so the module failed before it could serve a single request.
+  - a container that can be discarded between any two requests. Anything
+    written during a POST might not exist for the GET that follows.
 
-node:sqlite prints an ExperimentalWarning on startup. That is Node describing
-its own API surface, not a problem with this application.
+Three things had to move together:
+
+  DATA       to Postgres, reached over the network with pg.
+  PHOTOS     to Vercel Blob. multer now keeps the upload in memory and the
+             route sends the buffer on, receiving back a public URL.
+  SESSIONS   to a session table in the same Postgres, via connect-pg-simple.
+             The default MemoryStore keeps sessions in one container's RAM, so
+             a login would be lost the moment a request landed elsewhere.
+
+TWO THINGS THAT ALMOST BROKE QUIETLY
+
+  Placeholders. SQLite numbers them with a bare ?, Postgres wants $1, $2. Every
+  query string in the project used ?. Rather than rewrite them all, database.js
+  converts on the way through, which also keeps the dynamic WHERE builder on
+  the browse route working by pushing onto an array rather than counting by
+  hand.
+
+  Case. SQLite's LIKE matches ASCII case-insensitively by default. Postgres'
+  does not. Search would have kept passing any test written in lowercase and
+  then failed to match "tomato" against "Tomato" in front of a user. Both
+  search clauses use ILIKE now.
+
+The frontend carried the old database in two helpers as well. timeAgo() bolted
+a T and a Z onto SQLite's "YYYY-MM-DD HH:MM:SS"; Postgres returns ISO 8601 that
+already ends in Z, and a second Z gives Invalid Date on every card. imageUrl()
+assumed anything not starting with / was a bare filename under /uploads, which
+turned a blob URL into /uploads/https://... Both check what they are looking at
+now.
 
 
 --------------------------------------------------------------------------------
 15. RUNNING IT
 --------------------------------------------------------------------------------
 
-  npm install       four dependencies, one optional
+  npm install       seven dependencies
+  cp .env.example .env   then set DATABASE_URL to a Postgres connection string
+  npm run migrate   creates the two tables and their indexes
   npm run seed      six users, twelve listings, each with a photograph
   npm start         http://localhost:3000
 
   npm run dev       the same, with node --watch restarting on change
+
+A free database from neon.tech is enough, and so is a local Postgres.
 
 Every seeded account uses the password  password123
 
@@ -607,18 +655,27 @@ Every seeded account uses the password  password123
   grace@example.com      farmer   Barkin Ladi, Plateau
   chidi@example.com      buyer    Abakaliki, Ebonyi
 
-To reset: stop the server, delete db/marketplace.db, run npm run seed again.
-Seeding clears both tables first, so it can also be run in place.
+To reset: npm run seed. It truncates both tables and restarts the identity
+sequences before inserting, so it can be run in place at any time.
 
 ENVIRONMENT VARIABLES
 
-  PORT             default 3000
-  SESSION_SECRET   required under NODE_ENV=production, warns otherwise
-  NODE_ENV         production turns on secure cookies and caching
-  TRUST_PROXY      set only when a reverse proxy is genuinely in front
+  DATABASE_URL          required. Postgres connection string. The app refuses
+                        to start without one.
+  BLOB_READ_WRITE_TOKEN photo uploads. Without it the rest of the app works
+                        and an upload answers 503.
+  PORT                  default 3000
+  SESSION_SECRET        required under NODE_ENV=production, warns otherwise
+  NODE_ENV              production turns on secure cookies and caching
+  TRUST_PROXY           set only when a reverse proxy is genuinely in front
 
-If npm install warns that better-sqlite3 failed to build, nothing is broken.
-It is optional and the built-in driver takes over. See section 14.
+DEPLOYMENT
+
+  vercel.json routes /api/* to api/index.js and lets everything else fall
+  through to the static files in public/, which the CDN serves directly. Push
+  to main deploys; any other branch gets a preview URL. migrate and seed are
+  run locally against the production DATABASE_URL rather than during the build,
+  because a build step that writes to the database would run on every deploy.
 
 
 --------------------------------------------------------------------------------

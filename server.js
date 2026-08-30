@@ -47,7 +47,9 @@ app.use((req, res, next) => {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:",
+    // Uploaded photos are served from Vercel Blob, which is a different
+    // origin, so 'self' alone would block every farmer's own picture.
+    "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
     "connect-src 'self'",
     "form-action 'self'",
     "base-uri 'self'",
@@ -78,7 +80,19 @@ if (!process.env.SESSION_SECRET) {
   console.warn('SESSION_SECRET is not set. Using the development default.');
 }
 
+// Sessions live in Postgres, not in the process. The default MemoryStore
+// keeps them in one container's RAM, which on a serverless platform means a
+// login is lost the moment the next request lands on a different instance.
+const PgSession = require('connect-pg-simple')(session);
+
 app.use(session({
+  store: new PgSession({
+    pool: db.pool,
+    tableName: 'session',
+    createTableIfMissing: true,
+    // Expired rows are swept occasionally rather than on every request.
+    pruneSessionInterval: 60 * 15,
+  }),
   name: 'embu.sid',           // not the default connect.sid, which names the stack
   secret: SESSION_SECRET,
   resave: false,
@@ -122,8 +136,16 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 
 // A cheap endpoint for a uptime check or a deploy script to poll.
-app.get('/api/health', (req, res) => {
-  res.json({ ok: true, driver: db.driver, uptime: Math.round(process.uptime()) });
+app.get('/api/health', async (req, res) => {
+  try {
+    await db.query('SELECT 1');
+    res.json({ ok: true, database: 'postgres', uptime: Math.round(process.uptime()) });
+  } catch (err) {
+    // A health check that says ok while the database is unreachable is worse
+    // than no health check, because a deploy script will believe it.
+    console.error('Health check failed:', err.message);
+    res.status(503).json({ ok: false, database: 'unreachable' });
+  }
 });
 
 app.use('/api/auth', authRoutes);
@@ -168,10 +190,17 @@ app.use((err, req, res, next) => {
     status = 400;
   }
 
-  if (status >= 500) {
+  // A 5xx normally means something broke that the caller can do nothing about,
+  // so the detail stays in the log. An error marked `expose` is different: it
+  // is a deliberate, already-safe sentence about how the deployment is
+  // configured, and replacing it with "something went wrong" would tell the
+  // farmer whose upload just failed strictly less than we know.
+  if (status >= 500 && !err.expose) {
     console.error(err);
     // The stack trace is for the log, not for the browser.
     message = 'Something went wrong on our side.';
+  } else if (status >= 500) {
+    console.error(`${status}: ${err.message}`);
   }
 
   res.status(status).json({ error: message });
@@ -179,25 +208,31 @@ app.use((err, req, res, next) => {
 
 // ---------------------------------------------------------------- lifecycle
 
-const server = app.listen(PORT, () => {
-  console.log(`Embu Marketplace running at http://localhost:${PORT}`);
-  console.log(`SQLite driver: ${db.driver}`);
-});
-
-// Stop accepting connections, let the ones in flight finish, then close the
-// database. Without this a restart can cut a write off halfway.
-function shutdown(signal) {
-  console.log(`\n${signal} received, shutting down.`);
-  server.close(() => {
-    try { db.close?.(); } catch { /* already closed */ }
-    process.exit(0);
+// On Vercel there is no server to start: the platform imports this module and
+// calls the exported app itself for each request, and a listening socket in a
+// serverless function is at best ignored. Locally it is the whole point.
+if (!process.env.VERCEL) {
+  const server = app.listen(PORT, () => {
+    console.log(`Embu Marketplace running at http://localhost:${PORT}`);
+    console.log('Database: postgres');
   });
-  // If something is holding a socket open, do not wait forever.
-  setTimeout(() => process.exit(1), 8000).unref();
-}
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+  // Stop accepting connections, let the ones in flight finish, then close the
+  // pool. Without this a restart can cut a write off halfway.
+  const shutdown = (signal) => {
+    console.log();
+    console.log(`${signal} received, shutting down.`);
+    server.close(async () => {
+      try { await db.pool.end(); } catch { /* already closed */ }
+      process.exit(0);
+    });
+    // If something is holding a socket open, do not wait forever.
+    setTimeout(() => process.exit(1), 8000).unref();
+  };
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
 
 // A promise nobody caught should be loud in the log rather than silent.
 process.on('unhandledRejection', (reason) => console.error('Unhandled rejection:', reason));

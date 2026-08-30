@@ -29,7 +29,7 @@ listing.
 2. Let anyone browse and search listings without needing an account.
 3. Put the farmer's phone number on the listing so contact is one tap away.
 4. Give the farmer a dashboard to update prices, mark a lot sold, or take it down.
-5. Keep the whole thing runnable from a single `npm start` on any machine.
+5. Keep the whole thing runnable from `npm start` against any Postgres connection string.
 
 ## Technologies Used
 
@@ -37,9 +37,10 @@ listing.
 |---|---|---|
 | Frontend | HTML, CSS, vanilla JavaScript | No build step, so the grader runs one command |
 | Backend | Node.js + Express 5 | Familiar, minimal, well documented |
-| Database | SQLite via `node:sqlite`, or `better-sqlite3` if it installs | A single file, no database server to install |
-| Auth | `bcryptjs` + `express-session` | Hashed passwords, cookie sessions |
-| Uploads | `multer` | Stores listing photos on disk |
+| Database | PostgreSQL via `pg` | A server the app dials out to, so it survives a serverless filesystem |
+| Auth | `bcryptjs` + `express-session` + `connect-pg-simple` | Hashed passwords, sessions kept in Postgres rather than in process memory |
+| Uploads | `multer` + `@vercel/blob` | Photos go to blob storage, not to a disk that vanishes |
+| Hosting | Vercel | Serverless functions for the API, CDN for the static frontend |
 | Fonts | Fraunces, Inter, IBM Plex Mono | Loaded from Google Fonts |
 
 ## Features
@@ -95,13 +96,14 @@ home page.
 
 ## Installation Steps
 
-You need Node.js 18 or newer. Check with `node -v`. There is no build step and no
-database server to set up.
+You need Node.js 18 or newer, and a PostgreSQL database. Check Node with `node -v`.
+There is no build step.
 
-On Node 22.5 and newer the app uses the SQLite that ships inside Node, so nothing has
-to be compiled. On older versions it uses `better-sqlite3` instead. Either way the
-four commands below are the same, and the server prints which one it picked on
-startup.
+The database is the one piece you have to supply. A free one from
+[neon.tech](https://neon.tech) takes about a minute to create and gives you a
+connection string that looks like
+`postgres://user:password@host.neon.tech/embu?sslmode=require`. A local Postgres
+works just as well.
 
 ```bash
 # 1. Get the code
@@ -111,21 +113,22 @@ cd Embu-marketplace
 # 2. Install dependencies
 npm install
 
-# 3. Fill the database with sample farmers and listings
+# 3. Point it at your database
+cp .env.example .env
+#    then edit .env and set DATABASE_URL
+
+# 4. Create the tables, then fill them with sample farmers and listings
+npm run migrate
 npm run seed
 
-# 4. Start the server
+# 5. Start the server
 npm start
 ```
 
 Open **http://localhost:3000**.
 
-To reset everything, stop the server, delete `db/marketplace.db` and run
-`npm run seed` again.
-
-If `npm install` prints a warning about `better-sqlite3` failing to build, that is
-expected on a machine without C++ build tools and nothing is broken. It is an
-optional dependency and the built-in SQLite takes over.
+`npm run seed` is also the reset: it truncates both tables and puts the sample data
+back, so run it again whenever the data drifts.
 
 ### Sample accounts
 
@@ -161,11 +164,15 @@ Embu-marketplace/
 ├── SCOPE.md               what is in the MVP and what is deliberately not
 ├── LICENSE                MIT
 ├── .gitattributes         line-ending normalisation, so a clone is clean on any OS
+├── vercel.json            routes /api/* to the serverless function
+├── .env.example           every variable the app reads, with notes
+├── api/
+│   └── index.js           Vercel entry point: exports the same Express app
 ├── db/
 │   ├── schema.sql         users and listings tables, plus indexes
-│   ├── database.js        picks a SQLite driver, opens the file, runs the schema
-│   ├── seed.js            sample data, run with npm run seed
-│   └── marketplace.db     created on first run, gitignored
+│   ├── database.js        opens the Postgres pool, and the query helpers
+│   ├── migrate.js         applies schema.sql, run with npm run migrate
+│   └── seed.js            sample data, run with npm run seed
 ├── lib/
 │   └── validate.js        every input rule in the system, in one file
 ├── middleware/
@@ -194,7 +201,7 @@ Embu-marketplace/
     ├── js/dashboard.js    stats, rows, delete
     ├── js/auth.js         login and signup forms
     ├── js/notfound.js     three lines: the 404 page only needs the nav
-    └── uploads/           photos farmers upload, gitignored
+    └── uploads/           kept for local runs; on Vercel photos go to blob storage
 ```
 
 For the full technical account of the project, including why each decision was
@@ -215,7 +222,7 @@ made, read [`.explain`](.explain).
 | POST | `/api/listings` | Farmer | Create a listing (multipart, optional `image`) |
 | PUT | `/api/listings/:id` | Owner | Update a listing |
 | DELETE | `/api/listings/:id` | Owner | Delete a listing and its photo |
-| GET | `/api/health` | Public | Liveness, the SQLite driver in use, and uptime |
+| GET | `/api/health` | Public | Liveness. Runs `SELECT 1`, so a 503 here means the database is unreachable |
 
 Every response is JSON. Every error is `{"error": "a sentence you can act on"}`;
 no endpoint returns a stack trace or a database message.
@@ -238,10 +245,33 @@ All optional on a laptop. The defaults are what `npm start` uses.
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `DATABASE_URL` | none | **Required.** Postgres connection string. The app refuses to start without it. |
+| `BLOB_READ_WRITE_TOKEN` | none | Vercel Blob token for photo uploads. Without it everything else works and an upload answers 503. |
 | `PORT` | `3000` | The port to listen on |
 | `SESSION_SECRET` | a development default | Signs the session cookie. **Required** under `NODE_ENV=production`, where the server refuses to start without it. |
 | `NODE_ENV` | unset | `production` turns on secure cookies and static caching |
 | `TRUST_PROXY` | unset | Set only when a reverse proxy is genuinely in front, so `X-Forwarded-For` cannot be spoofed to dodge the rate limiter |
+
+## Deployment
+
+The app runs on Vercel: the API is one serverless function, and the frontend in
+`public/` is served straight from the CDN. `vercel.json` routes `/api/*` to the
+function and lets everything else fall through to the static files.
+
+Three things have to exist in the Vercel project before a deployment works:
+
+| What | Why | Where it comes from |
+|---|---|---|
+| `DATABASE_URL` | The app refuses to start without it | A Postgres database. Neon's free tier is enough. |
+| `SESSION_SECRET` | Required under `NODE_ENV=production` | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `BLOB_READ_WRITE_TOKEN` | Photo uploads | Set automatically when a Vercel Blob store is linked |
+
+With those in place, `npm run migrate` creates the tables against the same
+`DATABASE_URL`, and `npm run seed` fills them with the sample data. Both are run
+locally against the production connection string rather than during the build, because
+a build step that writes to the database would run on every deploy.
+
+Pushing to `main` deploys. Any other branch gets a preview URL.
 
 ## Screenshots
 
@@ -274,15 +304,32 @@ and are nothing to do with those licences.
 
 ## Challenges
 
-**A native database driver that would not install.** `better-sqlite3` is a compiled C
-addon, so `npm install` only works when a prebuilt binary exists for the exact Node
-version in use. On Node 25 there is none yet, so npm fell back to building from source
-and stopped on a missing Windows SDK, and the whole install rolled back, including Express.
-Objective 5 says one command should be enough, and "first install Visual Studio" is not
-that. The fix was to move `better-sqlite3` to `optionalDependencies` and have
-`db/database.js` try it first, then fall back to `node:sqlite`, which is built into Node
-22.5 and newer. Both expose the same `prepare()` and `exec()` shape, so no route or query
-needed changing, and the server now prints which driver answered.
+**The database was a file, and serverless has no files.** The first version kept
+everything in a single SQLite file next to the code, which was the right call for a
+laptop: no server to install, one `npm start`, and the whole database copyable. Vercel
+made it unworkable. A serverless function gets a read-only filesystem, so SQLite could
+not even create the file, and a container that can be discarded between two requests, so
+anything written during a POST might not be there for the GET that follows. Three things
+had to move at once: the data to Postgres, the uploaded photos to blob storage, and the
+sessions out of process memory. The routes went from synchronous `prepare().get()` calls
+to `await`ed queries, which touched nearly every handler.
+
+**Placeholders and case sensitivity, the two quiet breakages.** SQLite numbers query
+placeholders with a bare `?` and Postgres wants `$1, $2`. Rather than rewrite every
+query string, `db/database.js` converts them, which also keeps the dynamic `WHERE`
+builder on the browse route working by pushing onto an array instead of tracking an
+index by hand. The subtler one was `LIKE`: SQLite matches ASCII case-insensitively by
+default and Postgres does not, so the search box kept working in tests written in
+lowercase and would have quietly stopped matching "tomato" against "Tomato" in front of a
+user. Both search clauses use `ILIKE` now.
+
+**Two frontend helpers that had the old database baked into them.** `timeAgo()` was
+written for SQLite's `"YYYY-MM-DD HH:MM:SS"`, which has no timezone, so it bolted a `T`
+and a `Z` onto the string before parsing. Postgres returns ISO 8601 that already ends in
+`Z`, and appending another produced `ZZ` and an Invalid Date on every card. `imageUrl()`
+had the same shape of bug: it assumed anything not starting with `/` was a bare filename
+in `/uploads`, so a full blob URL became `/uploads/https://...`. Both now check what they
+are actually looking at.
 
 **Two kinds of image path in one column.** The sample listings needed real crop
 photos, but the `image` column was written for uploads, and the frontend just glued
@@ -320,7 +367,8 @@ Deliberately left out of the MVP, in roughly the order they would add the most v
 5. **Logistics matching.** Connect a listing to trucks already going that way.
 6. **Ratings after a completed sale.**
 7. **Password reset and email verification.**
-8. **Postgres instead of SQLite** once concurrent writes matter.
+8. **Connection pooling through PgBouncer**, once enough concurrent functions are
+   running that Postgres' connection ceiling starts to bite.
 
 ## Conclusion
 

@@ -64,30 +64,33 @@ router.post('/signup', signupLimit, async (req, res, next) => {
 
   const { name, email, phone, location, role, password } = value;
 
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+  const existing = await db.one('SELECT id FROM users WHERE email = ?', [email]);
   if (existing) {
     return res.status(409).json({ error: 'That email already has an account. Log in instead.' });
   }
 
   const password_hash = bcrypt.hashSync(password, 10);
 
-  let result;
+  let user;
   try {
-    result = db.prepare(`
+    // RETURNING replaces SQLite's lastInsertRowid: Postgres hands the whole
+    // new row back from the INSERT, so there is no second SELECT to run.
+    const inserted = await db.run(`
       INSERT INTO users (name, email, phone, password_hash, role, location)
       VALUES (?, ?, ?, ?, ?, ?)
-    `).run(name, email, phone, password_hash, role, location);
+      RETURNING *
+    `, [name, email, phone, password_hash, role, location]);
+    user = inserted.row;
   } catch (err) {
     // Two requests can both pass the SELECT above before either INSERTs. The
     // UNIQUE index on email is what actually decides it, so the loser is told
-    // the same thing the SELECT would have told them, not a SQLite error.
-    if (String(err.message).includes('UNIQUE')) {
+    // the same thing the SELECT would have told them. 23505 is Postgres for
+    // unique_violation.
+    if (err.code === '23505') {
       return res.status(409).json({ error: 'That email already has an account. Log in instead.' });
     }
     return next(err);
   }
-
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(result.lastInsertRowid);
 
   try {
     await startSession(req, user);
@@ -108,7 +111,7 @@ router.post('/login', loginLimit, async (req, res, next) => {
     return res.status(400).json({ error: 'Enter your email and password.' });
   }
 
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  const user = await db.one('SELECT * FROM users WHERE email = ?', [email]);
 
   // One message for both "no such email" and "wrong password". Telling them
   // apart would let anyone check which addresses have accounts here.
