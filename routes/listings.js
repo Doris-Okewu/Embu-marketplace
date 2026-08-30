@@ -47,8 +47,10 @@ const upload = multer({
 async function storeUpload(file) {
   if (!file) return null;
   if (!BLOB_TOKEN) {
-    const err = new Error('Photo uploads are not configured on this deployment.');
+    const err = new Error('Photo uploads are not set up on this deployment yet.');
     err.status = 503;
+    // Safe to show: it describes configuration, not an internal failure.
+    err.expose = true;
     throw err;
   }
 

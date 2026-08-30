@@ -190,10 +190,17 @@ app.use((err, req, res, next) => {
     status = 400;
   }
 
-  if (status >= 500) {
+  // A 5xx normally means something broke that the caller can do nothing about,
+  // so the detail stays in the log. An error marked `expose` is different: it
+  // is a deliberate, already-safe sentence about how the deployment is
+  // configured, and replacing it with "something went wrong" would tell the
+  // farmer whose upload just failed strictly less than we know.
+  if (status >= 500 && !err.expose) {
     console.error(err);
     // The stack trace is for the log, not for the browser.
     message = 'Something went wrong on our side.';
+  } else if (status >= 500) {
+    console.error(`${status}: ${err.message}`);
   }
 
   res.status(status).json({ error: message });
