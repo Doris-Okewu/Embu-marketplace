@@ -5,7 +5,9 @@
 A web application where Nigerian farmers list harvested produce and buyers contact
 them directly, with no middleman between the two.
 
-> Live demo: _(paste your deployed URL here once you have one)_
+> Live demo: **https://embu-marketplace-one.vercel.app**
+>
+> Sign in with any sample account below, password `password123`.
 
 ---
 
