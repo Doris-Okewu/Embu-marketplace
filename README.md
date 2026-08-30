@@ -105,8 +105,8 @@ startup.
 
 ```bash
 # 1. Get the code
-git clone <your-repo-url>
-cd produce-marketplace
+git clone https://github.com/Doris-Okewu/Embu-marketplace.git
+cd Embu-marketplace
 
 # 2. Install dependencies
 npm install
@@ -155,10 +155,12 @@ Back on the dashboard you can edit the price, change the quantity, set the statu
 ## Project Structure
 
 ```
-produce-marketplace/
+Embu-marketplace/
 ├── server.js              Express app: headers, sessions, logging, 404, errors
 ├── .explain               the full technical account of the whole project
 ├── SCOPE.md               what is in the MVP and what is deliberately not
+├── LICENSE                MIT
+├── .gitattributes         line-ending normalisation, so a clone is clean on any OS
 ├── db/
 │   ├── schema.sql         users and listings tables, plus indexes
 │   ├── database.js        picks a SQLite driver, opens the file, runs the schema
@@ -225,6 +227,7 @@ no endpoint returns a stack trace or a database message.
 | 401 | Not logged in |
 | 403 | Logged in, but not allowed to touch this row |
 | 404 | No such listing, or no such endpoint |
+| 409 | That email already has an account |
 | 413 | The upload or the body was too large |
 | 429 | Rate limited (login and signup only) |
 | 500 | A genuine server fault, logged in full, described vaguely to the client |

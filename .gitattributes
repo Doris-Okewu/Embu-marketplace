@@ -1,0 +1,18 @@
+# Normalise line endings so a clone on macOS or Linux does not see the whole
+# tree as modified. Text files are stored LF in the repo and checked out
+# native; binaries are never touched.
+* text=auto
+
+*.js    text eol=lf
+*.json  text eol=lf
+*.html  text eol=lf
+*.css   text eol=lf
+*.sql   text eol=lf
+*.md    text eol=lf
+*.svg   text eol=lf
+
+*.jpg   binary
+*.jpeg  binary
+*.png   binary
+*.webp  binary
+*.db    binary
