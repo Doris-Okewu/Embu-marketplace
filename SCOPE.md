@@ -43,3 +43,10 @@ Each of these is a real feature. None of them are needed to prove the brief.
 ## Ideas that arrived mid-build
 
 _(add them here rather than building them)_
+
+**Postgres instead of SQLite, and Vercel instead of a laptop.** Not a feature, so
+nothing on the "in" list changed and nothing on the "out" list moved. It was forced
+by the target: a serverless function has a read-only filesystem and a container that
+can be thrown away between two requests, which a file-backed database and disk-backed
+uploads cannot survive. The user-visible behaviour is identical. Recorded here because
+it was the one architectural decision taken after day one.

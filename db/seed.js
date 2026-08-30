@@ -47,39 +47,58 @@ const listings = [
     description: 'Shelled groundnut, kernel size medium to large, aflatoxin screened by the buyer co-op. 80kg bags.' },
 ];
 
-function seed() {
-  console.log('Clearing old data...');
-  db.exec('DELETE FROM listings; DELETE FROM users;');
-  db.exec("DELETE FROM sqlite_sequence WHERE name IN ('users','listings');");
+async function seed() {
+  // The schema is created here rather than on every import. A serverless cold
+  // start should not pay for a DDL round trip before it can answer a request,
+  // so `npm run seed` and `npm run migrate` are the only things that run it.
+  console.log('Applying schema...');
+  await db.migrate();
 
-  const insertUser = db.prepare(`
-    INSERT INTO users (name, email, phone, password_hash, role, location)
-    VALUES (@name, @email, @phone, @password_hash, @role, @location)
-  `);
+  console.log('Clearing old data...');
+  // TRUNCATE rather than DELETE: it also resets the identity sequences, which
+  // is what SQLite needed the sqlite_sequence delete for. CASCADE is required
+  // because listings references users.
+  await db.query('TRUNCATE listings, users RESTART IDENTITY CASCADE');
 
   // Every sample account uses the same password so it is easy to demo.
   const password_hash = bcrypt.hashSync('password123', 10);
-  for (const f of farmers) insertUser.run({ ...f, password_hash });
 
-  const insertListing = db.prepare(`
-    INSERT INTO listings (farmer_id, crop, description, quantity, unit, price, location, image)
-    VALUES (@farmer_id, @crop, @description, @quantity, @unit, @price, @location, @image)
-  `);
+  // The listings reference farmers by their position in the array above, so
+  // the real ids Postgres assigns are collected as each row goes in.
+  const ids = [];
+  for (const f of farmers) {
+    const { row } = await db.run(`
+      INSERT INTO users (name, email, phone, password_hash, role, location)
+      VALUES (?, ?, ?, ?, ?, ?)
+      RETURNING id
+    `, [f.name, f.email, f.phone, password_hash, f.role, f.location]);
+    ids.push(row.id);
+  }
+
   for (const l of listings) {
-    insertListing.run({
-      farmer_id: l.farmer,
-      crop: l.crop,
-      description: l.description,
-      quantity: l.quantity,
-      unit: l.unit,
-      price: l.price,
-      location: l.location,
-      image: samplePhoto(l.crop),
-    });
+    await db.run(`
+      INSERT INTO listings (farmer_id, crop, description, quantity, unit, price, location, image)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `, [
+      ids[l.farmer - 1],
+      l.crop,
+      l.description,
+      l.quantity,
+      l.unit,
+      l.price,
+      l.location,
+      samplePhoto(l.crop),
+    ]);
   }
 
   console.log(`Seeded ${farmers.length} users and ${listings.length} listings, each with a photo.`);
   console.log('Log in with any sample email and the password: password123');
 }
 
-seed();
+seed()
+  .then(() => db.pool.end())
+  .catch(async (err) => {
+    console.error('Seed failed:', err.message);
+    await db.pool.end();
+    process.exit(1);
+  });
