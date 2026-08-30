@@ -16,7 +16,15 @@ const PRODUCTION = process.env.NODE_ENV === 'production';
 // Only trust X-Forwarded-For when something is actually in front of us. Left on
 // by default, anyone could set that header themselves and req.ip would believe
 // it, which would hand them a way around the rate limiter.
-if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
+//
+// On Vercel there always is something in front, and it is safe to trust: the
+// edge terminates TLS and overwrites the X-Forwarded-* headers rather than
+// passing on whatever the client sent. Trusting it is also not optional there.
+// The session cookie is `secure` in production, and express-session refuses to
+// set a secure cookie when req.secure is false -- which is what it is behind a
+// proxy that has not been trusted. The symptom is a login that returns 200 with
+// no Set-Cookie at all, and a site where nobody can stay logged in.
+if (process.env.TRUST_PROXY || process.env.VERCEL) app.set('trust proxy', 1);
 
 // Express advertises itself in a response header by default. Nothing needs to
 // know which framework this is.

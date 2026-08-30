@@ -250,7 +250,7 @@ All optional on a laptop. The defaults are what `npm start` uses.
 | `PORT` | `3000` | The port to listen on |
 | `SESSION_SECRET` | a development default | Signs the session cookie. **Required** under `NODE_ENV=production`, where the server refuses to start without it. |
 | `NODE_ENV` | unset | `production` turns on secure cookies and static caching |
-| `TRUST_PROXY` | unset | Set only when a reverse proxy is genuinely in front, so `X-Forwarded-For` cannot be spoofed to dodge the rate limiter |
+| `TRUST_PROXY` | unset | Set only when a reverse proxy is genuinely in front, so `X-Forwarded-For` cannot be spoofed to dodge the rate limiter. Implied on Vercel, where the platform sets `VERCEL` and the secure session cookie will not be sent without it. |
 
 ## Deployment
 
